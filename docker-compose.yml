@@ -1,0 +1,93 @@
+version: "3"
+services:
+  computer_components.app:
+    container_name: computer_components.app-container
+    # restart: always
+    networks:
+      - computer_componentsapp_network
+    env_file: ./.env
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8077:80"
+      - "5173:5173"
+    external_links:
+      - computer_components.app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "localhost:host-gateway"
+      - "localhost.localdomain:host-gateway"
+    volumes:
+      - ${PATH_PROJECT}:/var/www/html
+    environment:
+      APPLICATION_ENV: development
+
+  computer_components.app-db:
+    container_name: computer_components.app-db-container
+    # restart: always
+    networks:
+      - computer_componentsapp_network
+    env_file: ./.env
+    image: mariadb:11
+    ports:
+      - "3309:3306"
+    volumes:
+      - ${ABSOLUTE_PATH}volumes/mysql:/var/lib/mysql
+      - ${ABSOLUTE_PATH}mysql/logs:/var/log/mysql
+      - ${ABSOLUTE_PATH}mysql/my.conf:/etc/mysql/conf.d/config-file.cnf
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_HOST: '%'
+      MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+  computer_components.app-phpmyadmin:
+    container_name: computer_components.app-phpmyadmin-container
+    networks:
+      - computer_componentsapp_network
+    env_file: ./.env
+    image: phpmyadmin/phpmyadmin
+    ports:
+      - "8181:80"
+    environment:
+      PMA_HOST: computer_components.app-db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+  computer_components.app-s3:
+    container_name: computer_components.app-s3-container
+    networks:
+      - computer_componentsapp_network
+    env_file: ./.env
+    image: minio/minio
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - computer_components_data:${ABSOLUTE_PATH}volumes/s3:/data
+    environment:
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    command: server /data --console-address ":9001"
+  computer_components.app-solr:
+    image: solr:9
+    # restart: always
+    ports:
+      - 8987:8983
+    volumes:
+      - ${ABSOLUTE_PATH}volumes/solr:/var/solr
+    command:
+      - solr-precreate
+      - ${SOLR_CORE}
+    networks:
+      - computer_componentsapp_network
+networks:
+  computer_componentsapp_network:
+    driver: bridge
+volumes:
+  app_data:
+  mysql_data:
+  mysql_data_logs:
+  mysql_data_config:
+  s3_data:
+  computer_components_data:

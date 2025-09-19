@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Motherboard extends Model
+{
+    /** @use HasFactory<\Database\Factories\MotherboardFactory> */
+    use HasFactory;
+
+    public static function getAttributeMap(): array
+    {
+        return [
+            'socket' => 'Socket',
+            'chipset' => 'Chipset',
+            'form_factor' => 'Form Factor',
+            'category' => 'Category',
+            'manufacturer' => 'Manufacturer',
+        ];
+    }
+    public static function validateAttributeByKey(string $key)
+    {
+        $validKeys = array_keys(self::getAttributeMap());
+        return in_array($key, $validKeys);
+    }
+    public static function validateAttributeByValue(string $value)
+    {
+        $validValues = array_values(self::getAttributeMap());
+        return in_array($value, $validValues);
+    }
+    public function extractAttributeValue(string $field): mixed
+    {
+        // check if the field exists in the model's attributes
+        if (array_key_exists($field, $this->getAttributes())) {
+            return $this->$field;
+        }
+
+        // check if the field is a valid attribute key
+        switch ($field) {
+            case 'socket':
+            case 'chipset':
+            case 'form_factor':
+            case 'category':
+            case 'manufacturer':
+                return $this->$field;
+
+            default:
+                return null;
+        }
+    }
+
+    public function cpus(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Cpu::class, 'cpu_motherboard');
+    }
+}
