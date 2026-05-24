@@ -8,6 +8,21 @@
         <div class="col-12">
             <!-- Step 1 -->
             <h2 class="text-center mb-4">Choose Your Components for Start</h2>
+            <div class="row">
+                <div class="col-12 text-center mb-4">
+                    <h3>Available Manufacturers</h3>
+                    <div class="d-flex justify-content-center flex-wrap gap-3">
+                        @foreach($manufacturers as $manufacturer)
+                                <a href="/manufacturers/{{ $manufacturer->id }}" class="text-decoration-none text-dark-hover">
+                            <div class="p-2 border rounded text-center" style="width: 120px;">
+                                <!-- <img src="{{ $manufacturer->logo_url }}" alt="{{ $manufacturer->name }}" style="height: 50px;"> -->
+                                <p class="mb-0">{{ $manufacturer->name }}</p>
+                            </div>
+                                </a>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
             <div class="row g-4">
             <div class="col-md-6">
                 <div class="card h-100 text-center">

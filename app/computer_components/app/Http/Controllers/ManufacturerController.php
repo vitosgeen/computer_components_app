@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreManufacturerRequest;
 use App\Http\Requests\UpdateManufacturerRequest;
 use App\Models\Manufacturer;
+use Inertia\Inertia;
 
 class ManufacturerController extends Controller
 {
@@ -13,7 +14,13 @@ class ManufacturerController extends Controller
      */
     public function index()
     {
-        //
+        
+        // manufacturers
+        $manufacturers = Manufacturer::all();
+
+        return Inertia::render('Admin/Manufacturers/Index', [
+            'manufacturers' => $manufacturers,
+        ]);
     }
 
     /**
@@ -45,7 +52,7 @@ class ManufacturerController extends Controller
      */
     public function edit(Manufacturer $manufacturer)
     {
-        //
+        dd('edit manufacturer: ' . $manufacturer->name);
     }
 
     /**

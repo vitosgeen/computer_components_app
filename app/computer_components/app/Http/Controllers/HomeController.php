@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Manufacturer;
+
 class HomeController extends Controller
 {
     /**
@@ -18,6 +20,10 @@ class HomeController extends Controller
      */
     public function index()
     {
+        // manufacturers
+        $manufacturers = Manufacturer::all();
+        view()->share('manufacturers', $manufacturers);
+
         return view(theme_path('frontend', 'pages.home'));
     }
 }

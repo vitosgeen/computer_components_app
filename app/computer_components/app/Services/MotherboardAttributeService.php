@@ -3,12 +3,11 @@
 namespace App\Services;
 
 use App\Models\Motherboard;
-use App\Services\TechspecParserService;
-use App\Services\AttributeService;
 
 class MotherboardAttributeService
 {
     protected TechspecParserService $parser;
+
     protected AttributeService $attributes;
 
     public function __construct(

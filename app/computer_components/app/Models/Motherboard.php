@@ -20,16 +20,21 @@ class Motherboard extends Model
             'manufacturer' => 'Manufacturer',
         ];
     }
+
     public static function validateAttributeByKey(string $key)
     {
         $validKeys = array_keys(self::getAttributeMap());
+
         return in_array($key, $validKeys);
     }
+
     public static function validateAttributeByValue(string $value)
     {
         $validValues = array_values(self::getAttributeMap());
+
         return in_array($value, $validValues);
     }
+
     public function extractAttributeValue(string $field): mixed
     {
         // check if the field exists in the model's attributes

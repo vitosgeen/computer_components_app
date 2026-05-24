@@ -93,4 +93,17 @@ class MotherboardTechspecService
 
         return $motherboardTechspecsToSave;
     }
+
+    /**
+     * Get techspecs by motherboard ID.
+     *
+     * @param  int  $motherboardId
+     * @return MotherboardTechspec[]
+     */
+    public function getTechspecsByMotherboardId($motherboardId): array
+    {
+        return MotherboardTechspec::where('mb_item_id', $motherboardId)
+            ->get()
+            ->all();
+    }
 }

@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Product\AttributeLink;
 use App\Models\Product\AttributeType;
 use App\Models\Product\AttributeValue;
-use App\Models\Product\AttributeLink;
 use Illuminate\Database\Eloquent\Model;
 
 class AttributeService

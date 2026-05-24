@@ -1,9 +1,16 @@
 run:
 	echo "Starting docker dev environment"
+	echo "Access the app at http://localhost:8077"
 	docker-compose up --build -d
 
 stop:
 	docker-compose down
+
+clear-cache:
+	docker-compose exec computer_components.app php artisan cache:clear
+	docker-compose exec computer_components.app php artisan config:clear
+	docker-compose exec computer_components.app php artisan route:clear
+	docker-compose exec computer_components.app php artisan view:clear
 
 getlaravel:
 	docker-compose exec computer_components.app composer create-project --prefer-dist laravel/laravel . 11.*

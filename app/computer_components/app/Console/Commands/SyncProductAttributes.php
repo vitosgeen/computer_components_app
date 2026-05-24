@@ -35,6 +35,6 @@ class SyncProductAttributes extends Command
     private function syncMotherboardAttributes()
     {
         $attributeMap = \App\Models\Motherboard::getAttributeMap();
-        
+
     }
 }
