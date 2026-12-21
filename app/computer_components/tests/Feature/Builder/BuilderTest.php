@@ -1,0 +1,170 @@
+<?php
+
+namespace Tests\Feature\Builder;
+
+use App\Models\Cpu;
+use App\Models\Manufacturer;
+use App\Models\Memory;
+use App\Models\Motherboard;
+use App\Models\StorageDevice;
+use App\Services\Builder\Build;
+use App\Services\Builder\MakerBadge;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+class BuilderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Cpu $am5;
+
+    private Cpu $am4;
+
+    private Motherboard $withLists;
+
+    private Motherboard $withoutLists;
+
+    private Memory $listedMemory;
+
+    private Memory $otherMemory;
+
+    private StorageDevice $listedDrive;
+
+    private StorageDevice $sataDrive;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['themes.frontend' => 'computer_components']);
+        $this->am5 = $this->cpu('Ryzen 7 9800X3D', 'AM5');
+        $this->am4 = $this->cpu('Ryzen 5 5600X', 'AM4');
+        $this->withLists = $this->board('ASUS', 'B650 Listed', 'AM5', 'DDR5');
+        $this->withoutLists = $this->board('GIGABYTE', 'B550 Bare', 'AM4', 'DDR4');
+        $this->listedMemory = $this->memory('LISTED-D5', 'DDR5', 2);
+        $this->otherMemory = $this->memory('OTHER-D4', 'DDR4', 2);
+        $this->listedDrive = $this->drive('LISTED-M2', 'M.2 SSD', 'PCIe Gen4x4');
+        $this->sataDrive = $this->drive('PLAIN-SATA', 'SSD', 'SATA 6G');
+        $this->withLists->cpus()->attach($this->am5, ['bios' => 'F31']);
+        $this->withLists->memories()->attach($this->listedMemory, ['run_speed' => '6000']);
+        $this->withLists->storageDevices()->attach($this->listedDrive);
+        $this->withoutLists->cpus()->attach($this->am4);
+    }
+
+    public function test_it_goes_from_the_cpu_to_the_boards_that_list_it(): void
+    {
+        $this->builder()->assertOk()->assertSee('Ryzen 7 9800X3D')->assertSee('Ryzen 5 5600X');
+        $this->builder(['cpu' => $this->am5->id])->assertOk()
+            ->assertSee('Choose a motherboard')->assertSee('B650 Listed')->assertSee('F31')->assertDontSee('B550 Bare');
+        $this->builder(['board' => $this->withoutLists->id])->assertSee('Ryzen 5 5600X')->assertDontSee('Ryzen 7 9800X3D');
+    }
+
+    public function test_memory_and_drives_come_from_the_boards_lists(): void
+    {
+        $build = ['cpu' => $this->am5->id, 'board' => $this->withLists->id];
+        $this->builder($build)->assertSee('Choose memory')->assertSee('LISTED-D5')->assertDontSee('OTHER-D4');
+        $this->builder($build + ['step' => 'storage'])->assertSee('LISTED-M2')->assertDontSee('PLAIN-SATA');
+    }
+
+    public function test_a_board_without_lists_gets_unconfirmed_parts_that_fit_its_type(): void
+    {
+        $this->memory('FOUR-D4', 'DDR4', 8);
+        $build = ['cpu' => $this->am4->id, 'board' => $this->withoutLists->id];
+        $this->builder($build)->assertSee('not confirmed for this one')
+            ->assertSee('OTHER-D4')->assertDontSee('LISTED-D5')->assertDontSee('FOUR-D4');
+        $this->builder($build + ['step' => 'storage'])->assertSee('PLAIN-SATA')->assertDontSee('LISTED-M2');
+    }
+
+    public function test_memory_needs_a_board_first(): void
+    {
+        $this->builder(['step' => 'memory'])->assertOk()->assertSee('choose the motherboard first');
+    }
+
+    public function test_statuses(): void
+    {
+        $build = fn ($board, $memory, $cpu) => new Build($cpu, $board, $memory, $this->listedDrive);
+        $good = $build($this->withLists, $this->listedMemory, $this->am5);
+        $this->assertSame(['listed', 'listed', 'listed'], array_map($good->status(...), ['cpu', 'memory', 'storage']));
+        $bad = $build($this->withLists, $this->otherMemory, $this->am4);
+        $this->assertSame(['mismatch', 'mismatch'], array_map($bad->status(...), ['cpu', 'memory']));
+        $bare = $build($this->withoutLists, $this->otherMemory, $this->am4);
+        $this->assertSame(['no-list', 'no-list'], array_map($bare->status(...), ['memory', 'storage']));
+        $unlisted = $build($this->withLists, $this->memory('NEW-D5', 'DDR5', 2), $this->cpu('Ryzen 9 New', 'AM5'));
+        $this->assertSame(['unlisted', 'unlisted'], array_map($unlisted->status(...), ['cpu', 'memory']));
+    }
+
+    public function test_a_complete_build_opens_its_summary(): void
+    {
+        $this->builder(['cpu' => $this->am5->id, 'board' => $this->withLists->id, 'memory' => $this->listedMemory->id, 'storage' => $this->listedDrive->id])
+            ->assertOk()->assertSee('Your build is ready')->assertSee('Tested on this board')->assertDontSee('Does not fit');
+    }
+
+    public function test_hidden_manufacturers_and_boards_without_a_socket_are_not_offered(): void
+    {
+        $hidden = $this->board('ASROCK', 'Hidden board', 'AM5', 'DDR5');
+        $hidden->cpus()->attach($this->am5);
+        $this->board('ASUS', 'Soldered board', null, 'DDR4');
+        $this->builder(['step' => 'board'])->assertSee('B650 Listed')->assertDontSee('Hidden board')->assertDontSee('Soldered board');
+        $this->builder(['board' => $hidden->id])->assertDontSee('Hidden board');
+        $this->get('/')->assertOk()->assertSee('ASUS')->assertDontSee('ASROCK');
+    }
+
+    public function test_search_and_filters(): void
+    {
+        $this->builder(['q' => 'ryzen-9800'])->assertSee('Ryzen 7 9800X3D')->assertDontSee('Ryzen 5 5600X');
+        $this->builder(['q' => '%'])->assertSee('Nothing matches');
+        $this->builder(['socket' => 'AM4'])->assertSee('Ryzen 5 5600X')->assertDontSee('Ryzen 7 9800X3D');
+        $this->builder(['step' => 'board', 'maker' => $this->withLists->manufacturer_id])->assertSee('B650 Listed')->assertDontSee('B550 Bare');
+    }
+
+    public function test_thumbnails(): void
+    {
+        $thumbnail = fn (?string $image) => (new Motherboard)->forceFill(['image' => $image])->thumbnail();
+        $this->assertNull($thumbnail(null));
+        $this->assertNull($thumbnail('https://www.colorfulgroup.com/a.png'));
+        $this->assertSame('https://dlcdnwebimgs.asus.com/gain/X/w185/h185', $thumbnail('https://dlcdnwebimgs.asus.com/gain/X/'));
+        $this->assertNull($thumbnail('https://storage-asset.msi.com/not-made-yet.webp'));
+    }
+
+    public function test_manufacturers_have_default_marks(): void
+    {
+        $this->assertSame(['MSI', 'ASUS', 'GB', 'GS', 'KF', 'KI', '致态'],
+            array_map(MakerBadge::label(...), ['MSI', 'asus', 'GIGABYTE', 'G.SKILL', 'Kingston FURY', 'Kingston', '致态']));
+        $this->assertSame(MakerBadge::colour('Lexar'), MakerBadge::colour('LEXAR'));
+        $this->builder(['cpu' => $this->am5->id, 'board' => $this->withLists->id])->assertSee('class="tile"', false);
+    }
+
+    public function test_odd_input_is_harmless(): void
+    {
+        $this->get('/builder?cpu[]=1&q[]=x&step=nothing&page=-5&board=999999&socket[a]=b')->assertOk()->assertSee('Choose a processor');
+    }
+
+    private function builder(array $query = []): TestResponse
+    {
+        return $this->get(route('builder', $query));
+    }
+
+    private function cpu(string $name, string $socket): Cpu
+    {
+        return Cpu::create(['key' => $name, 'brand' => 'AMD', 'model' => $name, 'name' => $name, 'socket' => $socket]);
+    }
+
+    private function board(string $maker, string $title, ?string $socket, string $memoryType): Motherboard
+    {
+        $manufacturer = Manufacturer::firstWhere('name', $maker) ?? Manufacturer::forceCreate(['name' => $maker]);
+
+        return Motherboard::forceCreate(['manufacturer_id' => $manufacturer->id, 'title' => $title, 'link' => "https://x.test/$title",
+            'socket' => $socket, 'memory_type' => $memoryType, 'memory_slots' => 4]);
+    }
+
+    private function memory(string $part, string $type, int $modules): Memory
+    {
+        return Memory::create(['key' => $part, 'vendor' => 'Vendor', 'part_number' => $part, 'size' => "{$modules}x16GB",
+            'modules' => $modules, 'module_gb' => 16, 'total_gb' => 16 * $modules, 'type' => $type, 'speed' => '3200']);
+    }
+
+    private function drive(string $model, string $type, string $interface): StorageDevice
+    {
+        return StorageDevice::create(['key' => $model, 'vendor' => 'Vendor', 'model' => $model, 'type' => $type, 'interface' => $interface]);
+    }
+}

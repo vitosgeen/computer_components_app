@@ -14,6 +14,9 @@ if (! function_exists('theme_asset')) {
     {
         $theme = config('themes.'.$type);
 
-        return asset("themes/{$type}/{$theme}/{$path}");
+        $file = "themes/{$type}/{$theme}/{$path}";
+
+        // the version makes browsers take a changed file at once
+        return asset($file).(is_file(public_path($file)) ? '?v='.filemtime(public_path($file)) : '');
     }
 }

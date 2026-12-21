@@ -2,6 +2,10 @@
 
 @section('title', 'Home Page')
 
+@push('head')
+    <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
+@endpush
+
 @section('content')
 <div class="container">
     <div class="row">
@@ -13,9 +17,9 @@
                     <h3>Available Manufacturers</h3>
                     <div class="d-flex justify-content-center flex-wrap gap-3">
                         @foreach($manufacturers as $manufacturer)
-                                <a href="/manufacturers/{{ $manufacturer->id }}" class="text-decoration-none text-dark-hover">
+                                <a href="{{ route('builder', ['step' => 'board', 'maker' => $manufacturer->id]) }}" class="text-decoration-none text-dark-hover">
                             <div class="p-2 border rounded text-center" style="width: 120px;">
-                                <!-- <img src="{{ $manufacturer->logo_url }}" alt="{{ $manufacturer->name }}" style="height: 50px;"> -->
+                                @include(theme_path('frontend', 'partials.builder.tile'), ['slot' => null, 'maker' => $manufacturer->name])
                                 <p class="mb-0">{{ $manufacturer->name }}</p>
                             </div>
                                 </a>
@@ -27,7 +31,7 @@
             <div class="col-md-6">
                 <div class="card h-100 text-center">
                 <div class="card-body">
-                    <a href="/motherboards" class="d-block mb-3 text-decoration-none">
+                    <a href="{{ route('builder', ['step' => 'board']) }}" class="d-block mb-3 text-decoration-none">
                         <img src="<?php echo theme_asset('images/motherboard.png'); ?>" alt="Motherboard" class="mb-3" />
                         <h5 class="card-title">Start with Motherboard</h5>
                         <p class="card-text">Pick a base platform</p>
@@ -38,7 +42,7 @@
             <div class="col-md-6">
                 <div class="card h-100 text-center">
                 <div class="card-body">
-                    <a href="/cpus" class="d-block mb-3 text-decoration-none">
+                    <a href="{{ route('builder') }}" class="d-block mb-3 text-decoration-none">
                         <img src="<?php echo theme_asset('images/cpu.png'); ?>" alt="CPU" class="mb-3" />
                         <h5 class="card-title">Start with CPU</h5>
                         <p class="card-text">Choose the heart of your build</p>

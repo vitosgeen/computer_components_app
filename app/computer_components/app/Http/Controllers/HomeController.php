@@ -21,7 +21,7 @@ class HomeController extends Controller
     public function index()
     {
         // manufacturers
-        $manufacturers = Manufacturer::all();
+        $manufacturers = Manufacturer::shown()->orderBy('name')->get();
         view()->share('manufacturers', $manufacturers);
 
         return view(theme_path('frontend', 'pages.home'));

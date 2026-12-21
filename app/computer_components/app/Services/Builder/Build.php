@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Services\Builder;
+
+use App\Models\Cpu;
+use App\Models\Memory;
+use App\Models\Motherboard;
+use App\Models\StorageDevice;
+use Illuminate\Support\Facades\DB;
+
+/** The parts chosen so far and how each of them goes with the chosen motherboard. */
+class Build
+{
+    /** The manufacturer lists the part for this board. */
+    public const LISTED = 'listed';
+
+    /** The manufacturer has a list for this board and the part is not on it. */
+    public const UNLISTED = 'unlisted';
+
+    /** The manufacturer's site has no such list for this board. */
+    public const NO_LIST = 'no-list';
+
+    /** The part does not fit the board: another socket or memory type. */
+    public const MISMATCH = 'mismatch';
+
+    public const SLOTS = ['cpu', 'board', 'memory', 'storage'];
+
+    private array $hasList = [];
+
+    public function __construct(
+        public readonly ?Cpu $cpu = null,
+        public readonly ?Motherboard $board = null,
+        public readonly ?Memory $memory = null,
+        public readonly ?StorageDevice $storage = null,
+    ) {}
+
+    /** @param  array<string, int>  $ids  by slot; ids that do not exist leave the slot empty */
+    public static function fromIds(array $ids): self
+    {
+        return new self(
+            empty($ids['cpu']) ? null : Cpu::find($ids['cpu']),
+            empty($ids['board']) ? null : Motherboard::pickable()->with('manufacturer')->find($ids['board']),
+            empty($ids['memory']) ? null : Memory::find($ids['memory']),
+            empty($ids['storage']) ? null : StorageDevice::find($ids['storage']),
+        );
+    }
+
+    /** @return array<string, int> */
+    public function ids(): array
+    {
+        return array_filter(array_map(fn ($slot) => $this->$slot?->id, array_combine(self::SLOTS, self::SLOTS)));
+    }
+
+    /** Name of the part in the slot; null if the slot is empty. */
+    public function title(string $slot): ?string
+    {
+        return $this->$slot === null ? null : match ($slot) {
+            'cpu' => $this->cpu->name,
+            'board' => $this->board->manufacturer->name.' '.$this->board->title,
+            'memory' => $this->memory->vendor.' '.$this->memory->size,
+            'storage' => $this->storage->vendor.' '.$this->storage->model,
+        };
+    }
+
+    /** Manufacturer of the part in the slot; null if the slot is empty. */
+    public function maker(string $slot): ?string
+    {
+        return match ($slot) {
+            'cpu' => $this->cpu?->brand,
+            'board' => $this->board?->manufacturer->name,
+            default => $this->$slot?->vendor,
+        };
+    }
+
+    public function isComplete(): bool
+    {
+        return count($this->ids()) === count(self::SLOTS);
+    }
+
+    /** The first empty slot, or null when the build is complete. */
+    public function nextSlot(): ?string
+    {
+        foreach (self::SLOTS as $slot) {
+            if ($this->$slot === null) {
+                return $slot;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> memory types the board takes; empty if unknown */
+    public function memoryTypes(): array
+    {
+        return array_values(array_filter(explode('/', (string) $this->board?->memory_type)));
+    }
+
+    public function hasMemoryList(): bool
+    {
+        return $this->hasList('memory_motherboard');
+    }
+
+    public function hasStorageList(): bool
+    {
+        return $this->hasList('motherboard_storage_device');
+    }
+
+    /** How the part in the slot goes with the board; null while one of them is not chosen. */
+    public function status(string $slot): ?string
+    {
+        if ($this->board === null || $slot === 'board' || $this->$slot === null) {
+            return null;
+        }
+
+        return match ($slot) {
+            'cpu' => $this->statusIn('cpu_motherboard', 'cpu_id', $this->cpu->id)
+                ?? ($this->cpu->socket !== $this->board->socket ? self::MISMATCH : self::UNLISTED),
+            'memory' => $this->memory->type && $this->memoryTypes() && ! in_array($this->memory->type, $this->memoryTypes())
+                ? self::MISMATCH
+                : $this->statusIn('memory_motherboard', 'memory_id', $this->memory->id)
+                    ?? ($this->hasMemoryList() ? self::UNLISTED : self::NO_LIST),
+            'storage' => $this->statusIn('motherboard_storage_device', 'storage_device_id', $this->storage->id)
+                ?? ($this->hasStorageList() ? self::UNLISTED : self::NO_LIST),
+        };
+    }
+
+    private function statusIn(string $table, string $column, int $id): ?string
+    {
+        return DB::table($table)->where('motherboard_id', $this->board->id)->where($column, $id)->exists() ? self::LISTED : null;
+    }
+
+    private function hasList(string $table): bool
+    {
+        return $this->board !== null
+            && $this->hasList[$table] ??= DB::table($table)->where('motherboard_id', $this->board->id)->exists();
+    }
+}

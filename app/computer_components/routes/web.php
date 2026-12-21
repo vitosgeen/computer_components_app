@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BuilderController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MotherboardController;
@@ -10,6 +11,7 @@ use Inertia\Inertia;
 // routes without authentication and without inertia
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/about', [HomeController::class, 'about'])->name('about');
+Route::get('/builder', [BuilderController::class, 'show'])->name('builder');
 // routes with inertia
 
 Route::get('/dashboard', [DashboardController::class, 'index'])

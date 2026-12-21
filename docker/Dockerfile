@@ -4,7 +4,7 @@ RUN apt update
 
 
 # Install dependencies
-RUN apt install -y libzip-dev libpng-dev libjpeg-dev libfreetype6-dev libonig-dev libxml2-dev git unzip libxslt-dev libpq-dev
+RUN apt install -y libzip-dev libpng-dev libjpeg-dev libfreetype6-dev libwebp-dev libonig-dev libxml2-dev git unzip libxslt-dev libpq-dev
 RUN apt-get update \
     && apt-get install -y \
         librabbitmq-dev \
@@ -18,6 +18,7 @@ RUN apt-get update \
     && docker-php-ext-enable redis
 # Install PHP extensions
 RUN docker-php-ext-configure pgsql -with-pgsql=/usr/local/pgsql
+RUN docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype
 RUN docker-php-ext-install pdo pdo_mysql zip gd mbstring xml
 RUN docker-php-ext-install mysqli && docker-php-ext-enable mysqli
 RUN docker-php-ext-install pdo pdo_pgsql pgsql
