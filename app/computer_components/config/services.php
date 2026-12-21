@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // the parser's API (computer_components_parser, `make run-api`), read by app:import-parts
+    'parser' => [
+        'url' => env('MOTHERBOARDS_API_URL', preg_replace('#/login/?$#', '', (string) env('MOTHERBOARDS_API_LOGIN_URL'))),
+        'username' => env('MOTHERBOARDS_API_USERNAME'),
+        'password' => env('MOTHERBOARDS_API_PASSWORD'),
+    ],
+
 ];

@@ -58,6 +58,21 @@ class Motherboard extends Model
 
     public function cpus(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
-        return $this->belongsToMany(Cpu::class, 'cpu_motherboard');
+        return $this->belongsToMany(Cpu::class)->withPivot('stepping', 'bios', 'note');
+    }
+
+    public function memories(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Memory::class)->withPivot('run_speed', 'dimm', 'note');
+    }
+
+    public function storageDevices(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(StorageDevice::class);
+    }
+
+    public function manufacturer(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Manufacturer::class);
     }
 }

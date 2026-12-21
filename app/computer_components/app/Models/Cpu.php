@@ -3,28 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Cpu extends Model
 {
-    protected $table = 'cpus';
+    protected $guarded = ['id'];
 
-    protected $fillable = [
-        'custom_name',
-        'cpu_no',
-        'core',
-        'frequency',
-        'processor',
-        'socket', // newly added field
-        'wattage',
-        'data',
-    ];
-
-    protected $casts = [
-        'data' => 'array',
-    ];
-
-    public function motherboards()
+    /** Motherboards this CPU is validated on. */
+    public function motherboards(): BelongsToMany
     {
-        return $this->belongsToMany(Motherboard::class, 'cpu_motherboard');
+        return $this->belongsToMany(Motherboard::class)->withPivot('stepping', 'bios', 'note');
     }
 }
