@@ -1,5 +1,6 @@
 /* default picture of a part or a manufacturer */
-.tile { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; width: 4rem; height: 4rem; border-radius: 4px; background: #f3f6f8; background: color-mix(in srgb, var(--maker) 8%, #fff); color: var(--maker); }
+.tile { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; width: 4rem; height: 4rem; border-radius: .4rem; background: color-mix(in srgb, var(--maker) 8%, #fff); color: var(--maker); }
+[data-bs-theme="dark"] .tile { background: color-mix(in srgb, var(--maker) 28%, var(--surface)); color: color-mix(in srgb, var(--maker) 40%, #fff); }
 .tile .part-icon { width: 1.9rem; height: 1.9rem; }
 .tile-maker { max-width: 100%; overflow: hidden; font-size: .8125rem; font-weight: 600; line-height: 1.15; white-space: nowrap; }
 .tile-maker:only-child { font-size: 1.125rem; }

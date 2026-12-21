@@ -1,0 +1,62 @@
+/* Frame of every public page: Bootstrap takes the colours of theme.css, then the top bar and the footer. */
+:root, [data-bs-theme="dark"] {
+    --bs-body-font-family: Onest, system-ui, sans-serif;
+    --bs-body-bg: var(--page);
+    --bs-body-color: var(--ink);
+    --bs-border-color: var(--line);
+    --bs-secondary-color: var(--muted);
+}
+body { display: flex; flex-direction: column; min-height: 100vh; }
+.site-content { flex: 1; }
+.wrap { width: 100%; max-width: 77rem; margin-inline: auto; padding-inline: 1.5rem; }
+a { color: var(--accent); }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn { --bs-btn-border-radius: .5rem; --bs-btn-font-weight: 600; }
+.btn-primary {
+    --bs-btn-bg: var(--accent-fill); --bs-btn-border-color: var(--accent-fill);
+    --bs-btn-hover-bg: var(--accent-fill-hover); --bs-btn-hover-border-color: var(--accent-fill-hover);
+    --bs-btn-active-bg: var(--accent-fill-hover); --bs-btn-active-border-color: var(--accent-fill-hover);
+}
+.btn-outline-primary {
+    --bs-btn-color: var(--ink); --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-color: var(--ink); --bs-btn-hover-bg: var(--accent-soft); --bs-btn-hover-border-color: var(--accent);
+    --bs-btn-active-color: var(--ink); --bs-btn-active-bg: var(--accent-soft); --bs-btn-active-border-color: var(--accent);
+}
+.btn-link { --bs-btn-color: var(--accent); --bs-btn-hover-color: var(--accent); }
+.form-control, .form-select { border-color: var(--line); border-radius: .5rem; background-color: var(--surface); color: var(--ink); }
+.form-control:focus, .form-select:focus { border-color: var(--accent); background-color: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--accent); }
+.form-control::placeholder { color: var(--muted); }
+.pagination {
+    --bs-pagination-color: var(--accent); --bs-pagination-bg: var(--surface); --bs-pagination-border-color: var(--line);
+    --bs-pagination-hover-color: var(--accent); --bs-pagination-hover-bg: var(--accent-soft); --bs-pagination-hover-border-color: var(--line);
+    --bs-pagination-active-bg: var(--accent-fill); --bs-pagination-active-border-color: var(--accent-fill);
+    --bs-pagination-disabled-bg: var(--surface-soft); --bs-pagination-disabled-color: var(--muted); --bs-pagination-disabled-border-color: var(--line);
+}
+
+/* a picture made for one theme only; lazy loading keeps the other one from being downloaded */
+[data-bs-theme="dark"] .only-light, :root:not([data-bs-theme="dark"]) .only-dark { display: none; }
+
+.topbar { --bs-navbar-padding-y: 0; border-bottom: 1px solid var(--line); background: var(--bar); }
+.topbar .wrap { display: flex; flex-wrap: wrap; align-items: center; min-height: 3.75rem; }
+.brand { display: flex; align-items: center; gap: .85rem; color: var(--ink); font-size: 1.25rem; font-weight: 700; text-decoration: none; }
+.brand:hover { color: var(--ink); }
+.brand svg { width: 2.25rem; height: 2.25rem; color: var(--accent); }
+.topbar .navbar-nav { gap: .35rem 1.6rem; margin-left: auto; }
+.topbar .nav-link { padding: 1.1rem 0; border-block: 3px solid transparent; color: var(--ink); font-weight: 500; line-height: 1.4; }
+.topbar .nav-link:hover { color: var(--accent); }
+.topbar .nav-link.active { border-bottom-color: var(--accent); color: var(--ink); }
+.topbar-actions { display: flex; align-items: center; gap: .75rem; margin-left: 1.6rem; }
+.theme-toggle, .navbar-toggler { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border: 1px solid var(--line); border-radius: .5rem; background: none; color: var(--ink); }
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.theme-toggle svg, .navbar-toggler svg { width: 1.3rem; height: 1.3rem; }
+.navbar-toggler { margin-left: auto; }
+.footer { margin-top: 3rem; padding: 1.25rem; border-top: 1px solid var(--line); background: var(--footer); text-align: center; }
+
+@media (max-width: 991.98px) {
+    .topbar .navbar-nav { gap: 0; }
+    .topbar .nav-link { padding: .6rem 0; }
+    .topbar .nav-link.active { border-color: transparent; color: var(--accent); }
+    .topbar-actions { margin: .25rem 0 1rem; }
+}

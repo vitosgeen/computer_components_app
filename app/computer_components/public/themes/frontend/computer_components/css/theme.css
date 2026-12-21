@@ -1,0 +1,40 @@
+/* Colours of the whole site, light and dark. Used by the public pages (site.css, builder.css) and by the
+   account pages (tailwind.config.js), so a colour is changed only here. */
+:root {
+    color-scheme: light;
+    --page: #eff4fb;
+    --surface: #fff;
+    --surface-soft: #f5f8fe;
+    --bar: #fdfeff;
+    --footer: #e1e9f3;
+    --ink: #0b1730;
+    --muted: #4a5a72;
+    --line: #cdd9e8;
+    --accent: #0463f7;         /* text, icons, outlines */
+    --accent-fill: #0463f7;    /* under white text */
+    --accent-fill-hover: #0350cc;
+    --accent-soft: #edf3ff;
+    --ok: #17693f;
+    --warn: #855600;
+    --warn-soft: #fdf4df;
+    --bad: #b3261e;
+}
+[data-bs-theme="dark"] {
+    color-scheme: dark;
+    --page: #08111b;
+    --surface: #101c28;
+    --surface-soft: #0d1823;
+    --bar: #071019;
+    --footer: #0a141e;
+    --ink: #f2f6fa;
+    --muted: #a3b2c2;
+    --line: #2a3b4c;
+    --accent: #29b2f8;
+    --accent-fill: #0a78d0;
+    --accent-fill-hover: #0866b3;
+    --accent-soft: #0e2a40;
+    --ok: #6fd6a1;
+    --warn: #f3c969;
+    --warn-soft: #2a2415;
+    --bad: #ff9d94;
+}

@@ -1,17 +1,19 @@
 import React from 'react';
+import ThemeToggle from '@/Components/ThemeToggle';
 import { Link } from '@inertiajs/react';
 
 export default function AdminLayout({ header, children }) {
   return (
     <div className="min-h-screen flex flex-col bg-gray-100">
       {/* Top Navbar */}
-      <header className="bg-white shadow p-4">
+      <header className="flex items-center justify-between bg-white shadow p-4">
         <div className="text-xl font-bold">Admin Panel</div>
+        <ThemeToggle />
       </header>
 
       <div className="flex flex-1">
         {/* Sidebar */}
-        <aside className="w-64 bg-white border-r p-4 space-y-2">
+        <aside className="w-64 bg-white border-r border-gray-200 p-4 space-y-2">
           <nav>
             <ul className="space-y-2">
               <li>

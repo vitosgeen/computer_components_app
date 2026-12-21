@@ -1,29 +1,17 @@
-/* The builder: the build is drawn as a motherboard with a slot for each part, everything else stays quiet. */
+/* The builder: the build is drawn as a motherboard with a slot for each part. Colours come from theme.css. */
 .builder {
-    --mask: #123a5c;       /* solder mask */
-    --trace: #2f6390;      /* copper under the mask */
-    --silk: #e9f1f7;       /* silkscreen print */
-    --ink: #1c2b38;
-    --muted: #566776;
-    --line: #d5dde4;
-    --ok: #1d7047;
-    --warn: #8a5a00;
-    --bad: #b3261e;
-
     display: grid;
     grid-template-columns: 19rem minmax(0, 1fr);
     gap: 2.5rem;
-    max-width: 82rem;
+    max-width: 77rem;
     margin: 0 auto;
     padding: 2rem 1.5rem 4rem;
-    color: var(--ink);
-    font-family: Barlow, system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
 }
-.builder h1 { margin: 0 0 .35rem; font-size: 2rem; font-weight: 600; letter-spacing: -.01em; }
+.builder h1 { margin: 0 0 .35rem; font-size: 2rem; font-weight: 700; letter-spacing: -.015em; }
 .builder .lead-text { max-width: 65ch; margin: 0 0 1.25rem; color: var(--muted); font-size: 1.0625rem; }
 .builder .lead-text:empty { display: none; }
-.builder .notice { max-width: 70ch; padding: .75rem 1rem; border-left: 4px solid var(--warn); background: #fdf6e6; }
+.builder .notice { max-width: 70ch; padding: .75rem 1rem; border-left: 4px solid var(--warn); border-radius: .5rem; background: var(--warn-soft); }
 
 /* the board */
 .pcb {
@@ -34,40 +22,37 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .75rem;
     padding: 1.1rem;
-    border-radius: 6px;
-    background: var(--mask);
-    color: var(--silk);
+    border: 1px solid var(--line);
+    border-radius: .75rem;
+    background: var(--surface);
 }
-.slot { position: relative; border: 1px solid var(--trace); border-radius: 3px; }
+.slot { position: relative; border: 1px solid var(--line); border-radius: .5rem; background-color: var(--surface-soft); }
 .slot-link { display: flex; flex-direction: column; gap: .15rem; height: 100%; padding: .7rem .8rem; color: inherit; text-decoration: none; }
-.slot-name { display: flex; align-items: center; gap: .35rem; font-size: .875rem; opacity: .8; }
-.slot-name .part-icon { flex: none; width: 1.15rem; height: 1.15rem; }
-.slot-part { font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.slot:not(.is-filled) .slot-part { font-weight: 500; opacity: .65; }
-.slot.is-filled { background: #0c2c48; }
-.slot.is-current { border-color: var(--silk); box-shadow: 0 0 0 1px var(--silk); }
-.slot-link:hover .slot-name, .slot-link:hover .slot-part { opacity: 1; }
+.slot-name { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8125rem; }
+.slot-name .part-icon { color: var(--accent); flex: none; width: 1.15rem; height: 1.15rem; }
+.slot-part { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.slot:not(.is-filled) .slot-part { color: var(--muted); font-weight: 400; }
+.slot.is-filled { background-color: var(--accent-soft); }
+.slot.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.slot:hover { border-color: var(--accent); }
+.slot-link:hover { color: inherit; }
 .slot.is-filled .slot-name { padding-right: 1.5rem; }
-.slot-remove { position: absolute; top: .3rem; right: .3rem; width: 1.75rem; height: 1.75rem; color: inherit; font-size: 1.25rem; line-height: 1.6rem; text-align: center; text-decoration: none; opacity: .75; }
+.slot-remove { position: absolute; top: .25rem; right: .1rem; width: 1.5rem; height: 1.75rem; color: inherit; font-size: 1.25rem; line-height: 1.6rem; text-align: center; text-decoration: none; opacity: .75; }
 .slot-remove:hover { color: inherit; opacity: 1; }
-.pcb a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* shapes: a square socket, tall memory slots beside it, a long M.2 slot below */
 .slot-board { order: 0; grid-column: 1 / -1; }
 .slot-cpu { order: 1; min-height: 8.25rem; }
-.slot-memory { order: 2; background-image: linear-gradient(90deg, transparent 0 calc(100% - 13px), var(--trace) 0 calc(100% - 9px), transparent 0 calc(100% - 5px), var(--trace) 0 calc(100% - 1px), transparent 0); }
+.slot-memory { order: 2; background-image: linear-gradient(90deg, transparent 0 calc(100% - 13px), var(--line) 0 calc(100% - 9px), transparent 0 calc(100% - 5px), var(--line) 0 calc(100% - 1px), transparent 0); }
 .slot-memory .slot-link { padding-right: 1.4rem; }
 .slot-memory .slot-remove { right: 1rem; }
 .slot-storage { order: 3; grid-column: 1 / -1; }
-.slot-storage::after { content: ""; position: absolute; right: -1px; bottom: .6rem; width: 6px; height: .8rem; border: 1px solid var(--trace); border-right-color: var(--mask); border-radius: 6px 0 0 6px; background: var(--mask); }
-.pcb-summary { order: 4; grid-column: 1 / -1; padding: .55rem; border-radius: 3px; background: var(--silk); color: var(--mask); font-weight: 600; text-align: center; text-decoration: none; }
-.pcb-summary:hover { background: #fff; color: var(--mask); }
+.slot-storage::after { content: ""; position: absolute; right: -1px; bottom: .6rem; width: 6px; height: .8rem; border: 1px solid var(--line); border-right-color: var(--surface); border-radius: 6px 0 0 6px; background: var(--surface); }
+.pcb-summary { order: 4; grid-column: 1 / -1; padding: .55rem; border-radius: .5rem; background: var(--accent-fill); color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
+.pcb-summary:hover { background: var(--accent-fill-hover); color: #fff; }
 
 .status { font-size: .875rem; font-weight: 600; color: var(--ok); }
 .status-unlisted, .status-no-list { color: var(--warn); }
 .status-mismatch { color: var(--bad); }
-.pcb .status { color: #8fdcb4; }
-.pcb .status-unlisted, .pcb .status-no-list { color: #f5cf7a; }
-.pcb .status-mismatch { color: #ffb4ab; }
 .status-note { color: var(--muted); }
 
 /* filters */
@@ -81,13 +66,14 @@
 .parts th, .parts td { padding: .7rem .9rem .7rem 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .parts thead th { padding-block: .4rem; color: var(--muted); font-size: .9375rem; font-weight: 500; white-space: nowrap; }
 .parts tbody th { font-weight: 400; }
-.parts .is-chosen { background: #edf6f1; }
+.parts-board td { white-space: nowrap; }
+.parts .is-chosen { background: var(--accent-soft); }
 .part { display: flex; align-items: center; gap: 1rem; }
 .part-photo { flex: 0 0 4rem; height: 4rem; }
 .part-photo:has(img) .tile { display: none; }
-.part-photo img { width: 100%; height: 100%; object-fit: contain; }
+.part-photo img { border-radius: .4rem; background: #fff; width: 100%; height: 100%; object-fit: contain; }
 .part-maker { display: block; color: var(--muted); font-size: .9375rem; }
-.part-title { font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.part-title { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
 .part-note { display: block; max-width: 60ch; color: var(--muted); font-size: .875rem; }
 .part-action { width: 1%; padding-right: 0 !important; text-align: right; }
 .chosen { color: var(--ok); font-weight: 600; }

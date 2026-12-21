@@ -11,7 +11,6 @@
 @section('title', $headings[$step] . ' | BuildYourPC')
 
 @push('head')
-    <link rel="stylesheet" href="https://fonts.bunny.net/css?family=barlow:400,500,600|barlow-semi-condensed:500,600&display=swap">
     <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">
 @endpush
