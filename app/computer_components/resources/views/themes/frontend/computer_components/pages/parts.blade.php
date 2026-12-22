@@ -1,0 +1,60 @@
+@extends(theme_path('frontend', 'layouts.base'))
+
+@php
+    use App\Services\Builder\PartSections;
+
+    $number = $parts->currentPage() > 1 ? ', page ' . $parts->currentPage() : '';
+    $kept = ['sort' => $sort ?: null];
+    // the lists to go on to
+    $more = match (true) {
+        $section === null => ['socket' => 'By socket', 'chipset' => 'By chipset', 'maker' => 'By manufacturer', 'type' => 'By type'],
+        $step === 'board' && $section->filter === 'socket' => ['chipset' => "Chipsets for $section->name"],
+        default => [],
+    };
+@endphp
+
+@section('title', "$heading$number | BuildYourPC")
+
+@push('head')
+    <meta name="description" content="{{ $about }}">
+    @if ($indexed)
+        <link rel="canonical" href="{{ PartSections::url($step, $section, $number ? ['page' => $parts->currentPage()] : []) }}">
+    @else
+        <meta name="robots" content="noindex, follow">
+    @endif
+    <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
+    <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">
+    <link rel="stylesheet" href="{{ theme_asset('css/part.css') }}">
+@endpush
+
+@section('content')
+<div data-live>
+    <main class="wrap part-page" data-live-part="list">
+        @if ($section)
+            <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ PartSections::url($step) }}">{{ $kind }}</a></nav>
+        @endif
+        <h1>{{ $heading }}</h1>
+        <p class="lead-text">{{ $about }}
+            @if ($twin)
+                <a href="{{ PartSections::url($twin[0], $twin[1]) }}">{{ $twin[1]->name }} {{ $twin[0] === 'cpu' ? 'processors' : 'motherboards' }}</a>
+            @endif
+        </p>
+
+        @include(theme_path('frontend', 'partials.builder.filters'))
+        @include(theme_path('frontend', 'partials.builder.parts'))
+
+        @foreach ($more as $filter => $title)
+            @php($links = $sections->where('filter', $filter)->when($section, fn ($links) => $links->filter(fn ($link) => $options[$filter]->contains(fn ($text, $value) => PartSections::same($link, [$filter => $value])))))
+            @if ($links->isNotEmpty())
+                <h2>{{ $title }}</h2>
+                <ul class="chips">
+                    @foreach ($links as $link)
+                        <li><a href="{{ PartSections::url($step, $link) }}">{{ $link->name }}</a></li>
+                    @endforeach
+                </ul>
+            @endif
+        @endforeach
+    </main>
+    <div class="visually-hidden" role="status" data-live-news></div>
+</div>
+@endsection

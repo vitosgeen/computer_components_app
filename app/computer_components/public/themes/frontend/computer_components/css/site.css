@@ -53,6 +53,7 @@ a:hover { color: var(--accent); }
 .theme-toggle svg, .navbar-toggler svg { width: 1.3rem; height: 1.3rem; }
 .navbar-toggler { margin-left: auto; }
 .footer { margin-top: 3rem; padding: 1.25rem; border-top: 1px solid var(--line); background: var(--footer); text-align: center; }
+.footer-links { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: .6rem; }
 
 .article { max-width: 50rem; padding-block: 2.5rem 1rem; }
 .article h1 { margin: 0 0 1rem; font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem); font-weight: 700; letter-spacing: -.015em; }

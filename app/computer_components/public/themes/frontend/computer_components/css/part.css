@@ -1,8 +1,8 @@
-/* The page of one part. Its tables are those of builder.css. */
+/* The page of one part and the lists of parts. Its tables are those of builder.css. */
 .part-page { padding-block: 1.5rem 3rem; font-variant-numeric: tabular-nums; }
 .part-page h1 { margin: 0 0 1rem; font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem); font-weight: 700; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .part-page h2 { margin: 2.75rem 0 .75rem; font-size: 1.5rem; font-weight: 700; }
-.part-page .lead-text { color: var(--muted); }
+.part-page .lead-text { max-width: 75ch; color: var(--muted); }
 .crumbs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; color: var(--muted); font-size: .9375rem; }
 .part-top { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
 .part-picture { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }

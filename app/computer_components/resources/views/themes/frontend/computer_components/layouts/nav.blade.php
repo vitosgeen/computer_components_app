@@ -12,10 +12,11 @@
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav">
-                <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('home')]) href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>Home</a></li>
                 <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('builder')]) href="{{ route('builder') }}" @if (request()->routeIs('builder')) aria-current="page" @endif>Builder</a></li>
-                <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('guides')]) href="{{ route('guides') }}" @if (request()->routeIs('guides')) aria-current="page" @endif>Guides</a></li>
-                <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('support')]) href="{{ route('support') }}" @if (request()->routeIs('support')) aria-current="page" @endif>Support</a></li>
+                @foreach (array_keys(\App\Services\Builder\PartPage::KINDS) as $menuKind)
+                    @php($here = request()->routeIs('parts', 'part') && request()->route('kind') === $menuKind)
+                    <li class="nav-item"><a @class(['nav-link', 'active' => $here]) href="{{ route('parts', $menuKind) }}" @if ($here) aria-current="true" @endif>{{ ucfirst($menuKind) }}</a></li>
+                @endforeach
             </ul>
             <div class="topbar-actions">
                 <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between light and dark theme">

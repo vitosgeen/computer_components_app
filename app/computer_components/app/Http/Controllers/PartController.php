@@ -9,6 +9,7 @@ use App\Models\StorageDevice;
 use App\Services\Builder\Build;
 use App\Services\Builder\PartPage;
 use App\Services\Builder\PartsCatalog;
+use App\Services\Builder\PartSections;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,13 +19,54 @@ class PartController extends Controller
 {
     private const ROWS = 10;
 
-    /** The builder is the catalogue of parts. */
-    public function index(string $kind): RedirectResponse
+    /** All parts of a kind, or a section of them such as /motherboards/am5. */
+    public function index(Request $request, PartsCatalog $catalog, PartSections $sections, string $kind, ?string $section = null): View|RedirectResponse
     {
-        return redirect()->route('builder', ['step' => PartPage::KINDS[$kind]]);
+        $slot = PartPage::KINDS[$kind];
+        $slug = $section;
+        $section = $slug === null ? null : $sections->of($slot)->get(strtolower($slug)) ?? abort(404);
+        $input = array_map(fn ($value) => mb_substr(trim((string) $value), 0, 100), array_filter($request->query(), 'is_scalar'));
+        if ($section && $slug !== $section->slug) {
+            return redirect()->to(PartSections::url($slot, $section, $input), 301);
+        }
+        $asked = array_filter(array_intersect_key($input, ['q' => 1] + PartsCatalog::FILTERS[$slot]), fn ($value) => $value !== '');
+        $build = new Build;
+        $list = $catalog->forSlot($slot, $build, ($section ? [$section->filter => $section->value] : []) + $asked, sort: $input['sort'] ?? '');
+        $filters = $list['filters'];
+        if (! $section && ($same = $sections->matching($slot, $filters))) {
+            return redirect()->to(PartSections::url($slot, $same, array_filter(['sort' => $list['sort'], 'page' => $input['page'] ?? null])));
+        }
+        abort_if($list['parts']->currentPage() > $list['parts']->lastPage(), 404);
+
+        // the page of processors for the socket of the boards and the other way round
+        $other = ['board' => 'cpu', 'cpu' => 'board'][$slot] ?? null;
+        $twin = $other && $section?->filter === 'socket' ? $sections->of($other)->get($section->slug) : null;
+        $plain = count($filters) === ($section ? 1 : 0);
+
+        return view(theme_path('frontend', 'pages.parts'), $list + [
+            'kind' => ucfirst($kind),
+            'step' => $slot,
+            'build' => $build,
+            'section' => $section,
+            'sections' => $sections->of($slot),
+            'heading' => $section ? "$section->name ".($slot === 'memory' ? 'memory' : $kind) : ucfirst($kind),
+            'about' => $sections->about($slot, $section, $plain ? $list['parts']->total() : ($section->count ?? $catalog->query($slot, $build)->count())),
+            'twin' => $twin ? [$other, $twin] : null,
+            'indexed' => ! $asked && ($input['sort'] ?? '') === '',
+            'showAll' => false,
+            'names' => PartsCatalog::NAMES,
+            'columns' => PartsCatalog::columns($slot, $build),
+            // a link to the list with these filters and order; null takes a value away
+            'link' => function (array $changes) use ($slot, $section) {
+                $changes = array_filter($changes, fn ($value) => $value !== null);
+                $stays = $section && PartSections::same($section, $changes);
+
+                return PartSections::url($slot, $stays ? $section : null, $stays ? array_diff_key($changes, [$section->filter => 1]) : $changes);
+            },
+        ]);
     }
 
-    public function show(Request $request, PartsCatalog $catalog, string $kind, string $part): View|RedirectResponse
+    public function show(Request $request, PartsCatalog $catalog, PartSections $sections, string $kind, string $part): View|RedirectResponse
     {
         $slug = $part;
         $slot = PartPage::KINDS[$kind];
@@ -43,6 +85,7 @@ class PartController extends Controller
         return view(theme_path('frontend', 'pages.part'), [
             'slot' => $slot,
             'part' => $part,
+            'section' => $sections->matching($slot, $slot === 'memory' ? ['type' => $part->type] : ['socket' => $part->socket]),
             'build' => $build,
             'lists' => $this->lists($catalog, $slot, $part),
         ]);

@@ -1,13 +1,15 @@
 @php
     $labels = ['brand' => 'Brand', 'socket' => 'Socket', 'maker' => 'Manufacturer', 'chipset' => 'Chipset', 'form' => 'Size',
-        'ram' => 'Memory type', 'vendor' => 'Manufacturer', 'capacity' => 'Total', 'modules' => 'Modules', 'kind' => 'Type'];
+        'ram' => 'Memory type', 'vendor' => 'Manufacturer', 'capacity' => 'Total', 'modules' => 'Modules', 'type' => 'Type'];
     $placeholders = ['cpu' => '9800X3D, i5-14600K', 'board' => 'B650, Tomahawk', 'memory' => 'Fury, KF560C36', 'storage' => '990 Pro, SN850X'];
 @endphp
-<form class="filters" method="get" action="{{ route('builder') }}">
-    @foreach ($build->ids() as $slot => $id)
-        <input type="hidden" name="{{ $slot }}" value="{{ $id }}">
-    @endforeach
-    <input type="hidden" name="step" value="{{ $step }}">
+<form class="filters" method="get" action="{{ isset($kind) ? \App\Services\Builder\PartSections::url($step) : route('builder') }}">
+    @unless (isset($kind)) {{-- a list outside the builder has no build --}}
+        @foreach ($build->ids() as $slot => $id)
+            <input type="hidden" name="{{ $slot }}" value="{{ $id }}">
+        @endforeach
+        <input type="hidden" name="step" value="{{ $step }}">
+    @endunless
     @if ($showAll)
         <input type="hidden" name="all" value="1">
     @endif

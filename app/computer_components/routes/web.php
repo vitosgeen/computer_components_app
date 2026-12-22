@@ -7,7 +7,9 @@ use App\Http\Controllers\ManufacturerController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PartController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SitemapController;
 use App\Services\Builder\PartPage;
+use App\Services\Builder\PartSections;
 use Illuminate\Support\Facades\Route;
 
 // routes without authentication and without inertia
@@ -15,8 +17,10 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/guides', [PageController::class, 'guides'])->name('guides');
 Route::get('/support', [PageController::class, 'support'])->name('support');
 Route::get('/builder', [BuilderController::class, 'show'])->name('builder');
-Route::get('/{kind}', [PartController::class, 'index'])->whereIn('kind', array_keys(PartPage::KINDS))->name('parts');
 Route::get('/{kind}/{part}', [PartController::class, 'show'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}(-.*)?')->name('part');
+Route::get('/{kind}/{section?}', [PartController::class, 'index'])->whereIn('kind', array_keys(PartPage::KINDS))->where('section', PartSections::SLUG)->name('parts');
+Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots']);
 // routes with inertia
 
 Route::get('/dashboard', [DashboardController::class, 'index'])

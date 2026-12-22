@@ -33,7 +33,9 @@
                         @endif
                     </th>
                 @endforeach
-                <th scope="col"><span class="visually-hidden">Choose</span></th>
+                @unless (isset($kind))
+                    <th scope="col"><span class="visually-hidden">Choose</span></th>
+                @endunless
             </tr>
         </thead>
         <tbody>
@@ -75,13 +77,15 @@
                     @foreach (array_combine($columns, array_slice($cells, 0, count($columns))) as $column => $cell)
                         <td data-label="{{ $column }}">{{ $cell }}</td>
                     @endforeach
-                    <td class="part-action">
-                        @if ($part->id === $chosen)
-                            <span class="chosen">Chosen</span>
-                        @else
-                            <a class="btn btn-outline-primary" href="{{ $link([$step => $part->id]) }}" aria-label="Choose {{ $title }}">Choose</a>
-                        @endif
-                    </td>
+                    @unless (isset($kind))
+                        <td class="part-action">
+                            @if ($part->id === $chosen)
+                                <span class="chosen">Chosen</span>
+                            @else
+                                <a class="btn btn-outline-primary" href="{{ $link([$step => $part->id]) }}" aria-label="Choose {{ $title }}">Choose</a>
+                            @endif
+                        </td>
+                    @endunless
                 </tr>
             @endforeach
         </tbody>

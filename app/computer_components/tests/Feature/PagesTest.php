@@ -20,7 +20,7 @@ class PagesTest extends TestCase
 
     public function test_menu_pages_open_and_no_link_leads_nowhere(): void
     {
-        foreach (['/', '/builder', '/guides', '/support'] as $page) {
+        foreach (['/', '/builder', '/motherboards', '/processors', '/memory', '/drives', '/guides', '/support'] as $page) {
             $this->get($page)->assertOk()->assertDontSee('href="#"', false);
         }
         $this->get('/no-such-page')->assertNotFound()->assertSee('Page not found');

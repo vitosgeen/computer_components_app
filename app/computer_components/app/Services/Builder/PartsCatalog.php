@@ -23,13 +23,15 @@ class PartsCatalog
 {
     private const PER_PAGE = 30;
 
+    public const NAMES = ['cpu' => 'Processor', 'board' => 'Motherboard', 'memory' => 'Memory', 'storage' => 'Storage'];
+
     /** Filters by slot: name in the URL => column. */
     public const FILTERS = [
         'cpu' => ['brand' => 'cpus.brand', 'socket' => 'cpus.socket'],
         'board' => ['maker' => 'motherboards.manufacturer_id', 'socket' => 'motherboards.socket', 'chipset' => 'motherboards.chipset',
             'form' => 'motherboards.form_factor', 'ram' => 'motherboards.memory_type'],
-        'memory' => ['vendor' => 'memories.vendor', 'capacity' => 'memories.total_gb', 'modules' => 'memories.modules'],
-        'storage' => ['vendor' => 'storage_devices.vendor', 'kind' => 'storage_devices.type'],
+        'memory' => ['type' => 'memories.type', 'vendor' => 'memories.vendor', 'capacity' => 'memories.total_gb', 'modules' => 'memories.modules'],
+        'storage' => ['vendor' => 'storage_devices.vendor', 'type' => 'storage_devices.type'],
     ];
 
     /** Manufacturers' lists: table and id of the part. */
@@ -92,12 +94,7 @@ class PartsCatalog
      */
     public function forSlot(string $slot, Build $build, array $filters, bool $showAll = false, string $sort = '', ?int $page = null): array
     {
-        $query = match ($slot) {
-            'cpu' => $this->cpus($build),
-            'board' => $this->boards($build, $showAll),
-            'memory' => $this->memories($build),
-            'storage' => $this->storage($build),
-        };
+        $query = $this->query($slot, $build, $showAll);
         [$otherCpu, $allOtherCpu] = $slot === 'memory' ? $this->setAsideOtherCpu($query, $build, $showAll) : [0, false];
         $otherBoards = $slot === 'board' && ($build->memory || $build->storage)
             ? $this->boards($build, true)->count() - $this->boards($build, false)->count() : 0;
@@ -124,6 +121,29 @@ class PartsCatalog
         $this->sort($query, $slot, $sort);
 
         return ['parts' => $this->page($slot, $query, $build, $page), 'otherBoards' => $otherBoards, 'sort' => $sort, 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
+    }
+
+    /** The parts that go with the build; for an empty one, all that some board lists, and all boards. */
+    public function query(string $slot, Build $build, bool $showAll = false): Builder
+    {
+        return match ($slot) {
+            'cpu' => $this->cpus($build),
+            'board' => $this->boards($build, $showAll),
+            'memory' => $this->memories($build),
+            'storage' => $this->storage($build),
+        };
+    }
+
+    /** @return array<string, string> headings of the table after the name, by their names in SORTS */
+    public static function columns(string $slot, Build $build): array
+    {
+        return match ($slot) {
+            'cpu' => ['socket' => 'Socket', 'cores' => 'Cores', 'clock' => 'Base clock', 'power' => 'Power', 'boards' => 'Boards'],
+            'board' => ['socket' => 'Socket', 'chipset' => 'Chipset', 'form' => 'Size', 'ram' => 'Memory'] + ($build->cpu ? ['bios' => 'BIOS from'] : []),
+            'memory' => ['size' => 'Size', 'type' => 'Type', 'speed' => 'Speed', 'timing' => 'Timings'] + ($build->startsWith('memory') ? ['boards' => 'Boards'] : []),
+            'storage' => ['type' => 'Type', 'interface' => 'Interface', 'size' => 'Capacity'] + ($build->startsWith('storage') ? ['boards' => 'Boards'] : []),
+            default => [],
+        };
     }
 
     /**
@@ -314,7 +334,7 @@ class PartsCatalog
         match ($slot) {
             'cpu' => $query->select('cpus.*', 'b.boards_count')->orderByDesc('b.boards_count')->orderBy('cpus.name'),
             'board' => $query->addSelect('motherboards.*')->when($linked, fn ($query) => $query->addSelect('l.bios', 'l.note'))
-                ->orderByDesc('motherboards.chipset')->orderBy('motherboards.title'),
+                ->orderByDesc('motherboards.memory_type')->orderByDesc('motherboards.chipset')->orderBy('motherboards.title'),
             'memory' => $query->select('memories.*')->when($linked, fn ($query) => $query->addSelect('l.run_speed', 'l.note'))
                 ->orderByRaw('cast(memories.speed as unsigned) desc')->orderBy('memories.vendor')->orderBy('memories.part_number'),
             'storage' => $query->select('storage_devices.*')->orderBy('storage_devices.vendor')->orderBy('storage_devices.model'),

@@ -1,5 +1,5 @@
 {{-- The build drawn as a motherboard: each part sits in its own slot --}}
-<aside class="pcb" aria-label="Your build">
+<aside class="pcb" aria-label="Your build" data-live-part="build">
     @foreach ($names as $slot => $name)
         @php
             $status = $build->status($slot);

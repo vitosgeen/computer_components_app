@@ -2,6 +2,7 @@
 
 @php
     use App\Services\Builder\PartPage;
+    use App\Services\Builder\PartSections;
 
     $name = PartPage::name($part);
     $specs = PartPage::specs($part);
@@ -15,7 +16,7 @@
 @section('title', "$name: " . ($slot === 'board' ? 'tested processors, memory and drives' : 'compatible motherboards') . ' | BuildYourPC')
 
 @push('head')
-    <meta name="description" content="{{ implode(': ', array_filter([$name, implode(', ', array_slice($specs, 0, 4))])) }}. {{ $slot === 'board' ? 'Processors, memory and drives' : 'Motherboards' }} it was tested with by the {{ $slot === 'board' ? 'manufacturer' : 'motherboard manufacturers' }}.">
+    <meta name="description" content="{{ implode(': ', array_filter([$name, collect($specs)->take(4)->map(fn ($value, $label) => mb_strtolower($label) . " $value")->join(', ')])) }}. {{ $slot === 'board' ? 'Processors, memory and drives' : 'Motherboards' }} it was tested with by the {{ $slot === 'board' ? 'manufacturer' : 'motherboard manufacturers' }}.">
     <link rel="canonical" href="{{ PartPage::url($part) }}">
     <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">
@@ -25,9 +26,17 @@
 @section('content')
 <main class="wrap part-page">
     <nav class="crumbs" aria-label="Breadcrumb">
-        <a href="{{ route('builder', $ids) }}">{{ $ids ? 'Your build' : 'Builder' }}</a>
-        <span aria-hidden="true">/</span>
-        <a href="{{ route('builder', $ids + ['step' => $slot]) }}">{{ $plural[$slot] }}</a>
+        @if ($ids)
+            <a href="{{ route('builder', $ids) }}">Your build</a>
+            <span aria-hidden="true">/</span>
+            <a href="{{ route('builder', $ids + ['step' => $slot]) }}">{{ $plural[$slot] }}</a>
+        @else
+            <a href="{{ PartSections::url($slot) }}">{{ $plural[$slot] }}</a>
+            @if ($section)
+                <span aria-hidden="true">/</span>
+                <a href="{{ PartSections::url($slot, $section) }}">{{ $section->name }}</a>
+            @endif
+        @endif
     </nav>
 
     <div class="part-top">

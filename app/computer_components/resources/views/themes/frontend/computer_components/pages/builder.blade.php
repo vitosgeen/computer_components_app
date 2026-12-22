@@ -3,16 +3,8 @@
 @php
     use App\Services\Builder\Build;
 
-    $names = ['cpu' => 'Processor', 'board' => 'Motherboard', 'memory' => 'Memory', 'storage' => 'Storage'];
     $headings = ['cpu' => 'Choose a processor', 'board' => 'Choose a motherboard', 'memory' => 'Choose memory',
         'storage' => 'Choose a drive', 'summary' => $build->isComplete() ? 'Your build is ready' : 'Your build so far'];
-    // columns of the parts table after the name: a name from PartsCatalog::SORTS => heading
-    $columns = [
-        'cpu' => ['socket' => 'Socket', 'cores' => 'Cores', 'clock' => 'Base clock', 'power' => 'Power', 'boards' => 'Boards'],
-        'board' => ['socket' => 'Socket', 'chipset' => 'Chipset', 'form' => 'Size', 'ram' => 'Memory'] + ($build->cpu ? ['bios' => 'BIOS from'] : []),
-        'memory' => ['size' => 'Size', 'type' => 'Type', 'speed' => 'Speed', 'timing' => 'Timings'] + ($build->startsWith('memory') ? ['boards' => 'Boards'] : []),
-        'storage' => ['type' => 'Type', 'interface' => 'Interface', 'size' => 'Capacity'] + ($build->startsWith('storage') ? ['boards' => 'Boards'] : []),
-    ][$step] ?? [];
     $sort ??= '';
     // what the links that change the table keep
     $kept = ['step' => $step, 'all' => $showAll ? 1 : null, 'sort' => $sort ?: null];
@@ -21,15 +13,18 @@
 @section('title', $headings[$step] . ' | BuildYourPC')
 
 @push('head')
+    @if (request()->query())
+        <meta name="robots" content="noindex, follow">
+    @endif
     <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">
 @endpush
 
 @section('content')
-<div class="builder">
+<div class="builder" data-live>
     @include(theme_path('frontend', 'partials.builder.board'))
 
-    <main class="builder-main">
+    <main class="builder-main" data-live-part="parts">
         <h1>{{ $headings[$step] }}</h1>
 
         @if ($step === 'summary')
@@ -103,6 +98,6 @@
             @include(theme_path('frontend', 'partials.builder.parts'))
         @endif
     </main>
+    <div class="visually-hidden" role="status" data-live-news></div>
 </div>
-<div class="visually-hidden" role="status" data-builder-news></div>
 @endsection

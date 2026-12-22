@@ -57,10 +57,10 @@
 .filter-search { flex: 1 1 14rem; }
 .filter-sort { display: none; }
 .count { margin: 0 0 .25rem; color: var(--muted); }
-.builder [tabindex="-1"]:focus { outline: none; }
+[data-live] [tabindex="-1"]:focus { outline: none; }
 /* only a slow answer is worth showing */
-.builder .parts { transition: opacity .15s; }
-.builder[aria-busy] .parts { opacity: .5; transition-delay: .4s; }
+[data-live] .parts { transition: opacity .15s; }
+[data-live][aria-busy] .parts { opacity: .5; transition-delay: .4s; }
 
 /* parts */
 .parts { width: 100%; margin-bottom: 1.5rem; }

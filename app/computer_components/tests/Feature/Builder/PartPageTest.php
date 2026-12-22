@@ -74,7 +74,6 @@ class PartPageTest extends TestCase
     {
         $this->assertStringEndsWith("/motherboards/{$this->board->id}-asus-prime-b650", PartPage::url($this->board));
         $this->get("/motherboards/{$this->board->id}-old-name?cpu={$this->cpu->id}")->assertStatus(301)->assertRedirect(PartPage::url($this->board, ['cpu' => $this->cpu->id]));
-        $this->get('/processors')->assertRedirect(route('builder', ['step' => 'cpu']));
         foreach (['/motherboards/999999', '/motherboards/abc', '/things/1', '/motherboards/'.$this->board('ASROCK', 'Hidden', 'AM5')->id] as $address) {
             $this->get($address)->assertNotFound();
         }

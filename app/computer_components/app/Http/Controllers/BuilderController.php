@@ -30,6 +30,8 @@ class BuilderController extends Controller
             'step' => $step,
             'filters' => $filters,
             'showAll' => $showAll,
+            'names' => PartsCatalog::NAMES,
+            'columns' => PartsCatalog::columns($step, $build),
             // a link to the builder with this build and some changes; null takes a part or a value away
             'link' => fn (array $changes) => route('builder', array_filter([...$build->ids(), ...$changes], fn ($value) => $value !== null)),
         ], $step === 'summary' ? [] : $catalog->forSlot($step, $build, $filters, $showAll, $input['sort'] ?? '')));
