@@ -20,7 +20,7 @@
         @if (count($values) > 1 || isset($filters[$name]))
             <label class="filter">
                 <span>{{ $labels[$name] }}</span>
-                <select class="form-select" name="{{ $name }}" onchange="this.form.submit()">
+                <select class="form-select" name="{{ $name }}">
                     <option value="">Any</option>
                     @foreach ($values as $value => $text)
                         <option value="{{ $value }}" @selected((string) $value === ($filters[$name] ?? null))>{{ $name === 'capacity' ? "$text GB" : $text }}</option>
@@ -32,7 +32,7 @@
     {{-- shown on phones, where the table has no headings to click; elsewhere it only keeps the order --}}
     <label class="filter filter-sort">
         <span>Sort by</span>
-        <select class="form-select" name="sort" onchange="this.form.submit()">
+        <select class="form-select" name="sort">
             <option value="">Default</option>
             @foreach (array_intersect_key(['name' => $names[$step]] + $columns, \App\Services\Builder\PartsCatalog::SORTS[$step]) as $name => $label)
                 @php($numeric = in_array($name, ['cores', 'clock', 'power', 'boards', 'size', 'speed', 'timing'], true))

@@ -72,3 +72,9 @@ a:hover { color: var(--accent); }
     .topbar .nav-link.active { border-color: transparent; color: var(--accent); }
     .topbar-actions { margin: .25rem 0 1rem; }
 }
+
+/* one page fades into the next instead of blinking, in browsers that can do it */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
+}

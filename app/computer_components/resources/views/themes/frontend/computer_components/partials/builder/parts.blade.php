@@ -2,7 +2,7 @@
     $chosen = $build->ids()[$step] ?? null;
 @endphp
 @if ($parts->isEmpty())
-    <p class="lead-text">Nothing matches{{ $filters ? ' these filters' : '' }}.
+    <p class="lead-text nothing">Nothing matches{{ $filters ? ' these filters' : '' }}.
         @if ($filters)
             <a href="{{ $link($kept) }}">Clear the filters</a>
         @endif
@@ -49,7 +49,7 @@
                         <div class="part">
                             <span class="part-photo">
                                 @if ($step === 'board' && ($photo = $part->thumbnail()))
-                                    <img src="{{ $photo }}" alt="" loading="lazy" onerror="this.remove()">
+                                    <img src="{{ $photo }}" alt="" loading="lazy" onload="this.dataset.loaded = 1" onerror="this.remove()">
                                 @endif
                                 @include(theme_path('frontend', 'partials.builder.tile'), ['slot' => $step, 'maker' => $maker ?? $part->brand])
                             </span>

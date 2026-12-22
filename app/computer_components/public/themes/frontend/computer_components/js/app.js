@@ -1,0 +1,126 @@
+/*
+ * The builder without page reloads: its links and filters load the same page in the background and only the changed
+ * parts of it are replaced. Without this script, or when a request fails, they open the page as usual.
+ */
+(function () {
+    const builder = document.querySelector('.builder');
+    if (!builder) return;
+
+    const find = (selector) => builder.querySelector(selector);
+    const news = document.querySelector('[data-builder-news]');
+    let request = null;
+    let scrolled = 0;
+    const keepScroll = () => {
+        clearTimeout(scrolled);
+        history.replaceState({ y: scrollY }, '');
+    };
+
+    // the browser would restore the place on the page before the list is there
+    history.scrollRestoration = 'manual';
+    if (history.state?.y) scrollTo({ top: history.state.y, behavior: 'instant' });
+    addEventListener('scroll', () => {
+        clearTimeout(scrolled);
+        scrolled = setTimeout(keepScroll, 150);
+    }, { passive: true });
+    addEventListener('pagehide', () => {
+        keepScroll();
+        stop(); // leaving for another page: a cut request must not lead back here
+    });
+
+    function stop() {
+        request?.abort();
+        request = null;
+        builder.removeAttribute('aria-busy');
+    }
+
+    async function open(url, { back = false, focus = null } = {}) {
+        stop();
+        const current = request = new AbortController();
+        const search = find('[name=q]')?.value;
+        builder.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch(url, { signal: current.signal });
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            if (!response.ok || !page.querySelector('.builder')) throw new Error(`The builder answered ${response.status}`);
+            if (current !== request) return;
+            if (!back) {
+                keepScroll();
+                history.pushState(null, '', url);
+            }
+            request = null;
+            builder.removeAttribute('aria-busy');
+            show(page, back, focus, search);
+        } catch (error) {
+            if (current.signal.aborted) return;
+            stop();
+            back ? location.reload() : location.assign(url);
+        }
+    }
+
+    function show(page, back, focus, search) {
+        const heading = find('h1').textContent;
+        // what was typed into the search while the answer was on its way
+        const field = document.activeElement?.name === 'q' && document.activeElement.value !== search ? document.activeElement : null;
+        const typed = field && [field.value, field.selectionStart, field.selectionEnd];
+
+        document.title = page.title;
+        for (const part of ['.pcb', '.builder-main']) {
+            const fresh = page.querySelector(`.builder ${part}`).innerHTML;
+            if (find(part).innerHTML !== fresh) find(part).innerHTML = fresh;
+        }
+        const message = `${find('h1').textContent}. ${(find('.count, .nothing')?.textContent ?? '').trim()}`;
+        news.textContent = news.textContent === message ? `${message}\u00a0` : message; // the same words again are not read out
+
+        if (back) {
+            focusOn(find('h1'));
+            scrollTo({ top: history.state?.y ?? 0, behavior: 'instant' });
+        } else if (find('h1').textContent !== heading) { // another step
+            scrollTo({ top: 0, behavior: 'instant' });
+            focusOn(find('h1'));
+        } else if (typed && find('[name=q]')) {
+            find('[name=q]').value = typed[0];
+            find('[name=q]').focus({ preventScroll: true });
+            find('[name=q]').setSelectionRange(typed[1], typed[2]);
+        } else if (focus) {
+            const target = find(focus);
+            focusOn(target ?? find('h1'));
+            if (target?.name === 'q') target.setSelectionRange(target.value.length, target.value.length);
+            if (target?.matches('.count')) target.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+    }
+
+    function focusOn(element) {
+        if (!element.matches('a, button, input, select')) element.tabIndex = -1;
+        element.focus({ preventScroll: true });
+    }
+
+    builder.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href]');
+        if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (link.target || link.hash || link.origin !== location.origin || link.pathname !== location.pathname) return;
+        event.preventDefault();
+        const column = link.closest('.parts thead th');
+        open(link.href, {
+            focus: column ? `.parts thead th:nth-child(${column.cellIndex + 1}) a` : link.closest('.pagination') ? '.count' : 'h1',
+        });
+    });
+
+    builder.addEventListener('change', (event) => {
+        if (event.target.matches('.filters select')) event.target.form.requestSubmit();
+    });
+
+    builder.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const url = new URL(event.target.action);
+        for (const [name, value] of new FormData(event.target)) {
+            if (value !== '') url.searchParams.set(name, value);
+        }
+        const name = document.activeElement?.name;
+        open(url.href, { focus: name ? `.filters [name="${name}"]` : '.filters [type=submit]' });
+    });
+
+    addEventListener('popstate', () => {
+        clearTimeout(scrolled);
+        open(location.href, { back: true });
+    });
+})();

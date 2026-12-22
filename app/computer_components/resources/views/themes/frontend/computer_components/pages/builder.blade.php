@@ -96,4 +96,5 @@
         @endif
     </main>
 </div>
+<div class="visually-hidden" role="status" data-builder-news></div>
 @endsection
