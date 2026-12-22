@@ -8,9 +8,9 @@ use Throwable;
 
 class ImportParts extends Command
 {
-    protected $signature = 'app:import-parts';
+    protected $signature = 'app:import-parts {--without-boards : Only graphics cards, power supplies and cases, which takes seconds}';
 
-    protected $description = "Import motherboards, CPUs, memory, storage devices and their compatibility from the parser's API";
+    protected $description = "Import motherboards, the parts on their lists, graphics cards, power supplies and cases from the parser's API";
 
     public function handle(PartsImporter $importer): int
     {
@@ -18,14 +18,16 @@ class ImportParts extends Command
         try {
             $importer->import(function (string $table, int $rows) use ($started) {
                 $this->info(sprintf('%-28s %9s rows  %5ds', $table, number_format($rows), microtime(true) - $started));
-            });
+            }, ! $this->option('without-boards'));
         } catch (Throwable $e) {
             $this->error('Import stopped: '.$e->getMessage());
             report($e);
 
             return self::FAILURE;
         }
-        $this->call('app:count-boards');
+        if (! $this->option('without-boards')) {
+            $this->call('app:count-boards');
+        }
         $this->info('Done.');
 
         return self::SUCCESS;

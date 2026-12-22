@@ -3,8 +3,11 @@
 namespace Tests\Feature\Parser;
 
 use App\Models\Cpu;
+use App\Models\GraphicsCard;
 use App\Models\Memory;
 use App\Models\Motherboard;
+use App\Models\PcCase;
+use App\Models\PowerSupply;
 use App\Models\StorageDevice;
 use App\Services\Parser\ParserApi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,6 +44,13 @@ class ImportPartsTest extends TestCase
             ],
             'motherboard-memory' => [['mb_item_id' => 10, 'memory_id' => 7, 'run_speed' => '5600', 'dimm' => '1,2', 'note' => null]],
             'motherboard-storage-device' => [['mb_item_id' => 20, 'storage_device_id' => 8]],
+            'graphics-cards' => [$this->card('ASUS', 'RTX'), $this->card('MSI', 'RX')],
+            'power-supplies' => [$this->part('MSI', 'PSU') + ['watts' => 850, 'form_factor' => 'ATX', 'atx_version' => null,
+                'efficiency' => 'Gold', 'modular' => 'full', 'length_mm' => 140.0, 'pcie_16pin' => 1, 'pcie_16pin_w' => 600,
+                'pcie_8pin' => 3, 'cpu_connectors' => 2, 'sata' => 8, 'molex' => 0]],
+            'cases' => [$this->part('GIGABYTE', 'Case') + ['case_type' => 'Mid Tower', 'motherboards' => 'ATX, Mini-ITX', 'max_gpu_mm' => 400.0,
+                'max_cooler_mm' => null, 'max_psu_mm' => 180.0, 'psu_form_factor' => 'ATX', 'radiators' => 'none', 'max_radiator_mm' => 0,
+                'expansion_slots' => 7, 'bays_35' => 2, 'size_mm' => '486 x 473 x 220']],
         ];
         Http::preventStrayRequests();
         Http::fake(function (Request $request) {
@@ -99,6 +109,47 @@ class ImportPartsTest extends TestCase
         $this->assertSame([1, 1], [Memory::count(), StorageDevice::count()]);
     }
 
+    public function test_it_imports_graphics_cards_power_supplies_and_cases(): void
+    {
+        $this->artisan('app:import-parts --without-boards')->assertSuccessful();
+
+        $this->assertSame(0, Motherboard::count());
+        $card = GraphicsCard::firstWhere('name', 'RTX');
+        $this->assertSame(['ASUS', 'GeForce RTX 5070', 304.5, 2.5, 750],
+            [$card->manufacturer->name, $card->gpu, $card->length_mm, $card->slots, $card->psu_w]);
+        $this->assertSame([850, 0], [PowerSupply::first()->watts, PowerSupply::first()->molex]);
+        $this->assertSame([400.0, null, 0], [PcCase::first()->max_gpu_mm, PcCase::first()->max_cooler_mm, PcCase::first()->max_radiator_mm]);
+    }
+
+    public function test_a_second_import_updates_and_removes_unlinked_parts_but_never_a_whole_manufacturer(): void
+    {
+        $this->tables['graphics-cards'][] = $this->card('ASUS', 'Old');
+        $this->artisan('app:import-parts --without-boards')->assertSuccessful();
+        $id = GraphicsCard::firstWhere('name', 'RTX')->id;
+
+        $this->tables['graphics-cards'] = [['gpu' => 'GeForce RTX 5080'] + $this->card('ASUS', 'RTX'), $this->card('MSI', 'RX')];
+        $this->artisan('app:import-parts --without-boards')->assertSuccessful();
+        $this->assertSame('GeForce RTX 5080', GraphicsCard::find($id)->gpu);
+        $this->assertSame(['RTX', 'RX'], GraphicsCard::orderBy('name')->pluck('name')->all());
+
+        // the file with the cards of MSI is missing in the parser
+        $this->tables['graphics-cards'] = [$this->card('ASUS', 'RTX')];
+        $this->artisan('app:import-parts --without-boards')->assertFailed();
+        $this->assertSame(2, GraphicsCard::count());
+        $this->artisan('app:import-parts')->assertFailed();
+        $this->assertSame(0, Motherboard::count());
+    }
+
+    public function test_unlinked_parts_on_several_pages_are_all_kept(): void
+    {
+        $n = ParserApi::PAGE + 5;
+        $this->tables['graphics-cards'] = array_map(fn ($i) => $this->card('ASUS', "C$i"), range(1, $n));
+
+        $this->artisan('app:import-parts --without-boards')->assertSuccessful();
+
+        $this->assertSame($n, GraphicsCard::count());
+    }
+
     public function test_links_of_a_motherboard_split_between_pages_are_all_kept(): void
     {
         $n = ParserApi::PAGE + 5;
@@ -132,6 +183,20 @@ class ImportPartsTest extends TestCase
         return ['id' => $id, 'manufacturer' => 'ASUS', 'platform' => 'AMD', 'name' => $name, 'model' => $name, 'socket' => 'AM5',
             'chipset' => 'B650', 'form_factor' => 'ATX', 'memory_type' => 'DDR5', 'memory_slots' => 4, 'max_memory_gb' => 256,
             'image' => null, 'link' => "https://x.test/$name", 'price' => null, 'created_at' => 'x', 'updated_at' => 'x'];
+    }
+
+    /** Parts without links have no id in the parser's answer. */
+    private function part(string $manufacturer, string $name): array
+    {
+        return ['link' => "https://x.test/$name", 'manufacturer' => $manufacturer, 'orig_id' => '1', 'name' => $name, 'model' => $name,
+            'image' => null, 'created_at' => 'x', 'updated_at' => 'x'];
+    }
+
+    private function card(string $manufacturer, string $name): array
+    {
+        return $this->part($manufacturer, $name) + ['brand' => 'NVIDIA', 'gpu' => 'GeForce RTX 5070', 'memory_gb' => 12.0,
+            'memory_type' => 'GDDR7', 'bus' => 'PCIe 5.0', 'length_mm' => 304.5, 'width_mm' => 126.0, 'thickness_mm' => 50.0,
+            'radiator_mm' => null, 'slots' => 2.5, 'tdp_w' => null, 'psu_w' => 750, 'power_connectors' => '1 x 16-pin'];
     }
 
     private function cpu(int $id, string $model): array
