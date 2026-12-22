@@ -14,6 +14,9 @@ class Build
     /** The manufacturer lists the part for this board. */
     public const LISTED = 'listed';
 
+    /** The manufacturer lists the memory for this board, but tested it with processors of other series. */
+    public const OTHER_CPU = 'other-cpu';
+
     /** The manufacturer has a list for this board and the part is not on it. */
     public const UNLISTED = 'unlisted';
 
@@ -26,6 +29,8 @@ class Build
     public const SLOTS = ['cpu', 'board', 'memory', 'storage'];
 
     private array $hasList = [];
+
+    private ?array $otherCpuNotes = null;
 
     public function __construct(
         public readonly ?Cpu $cpu = null,
@@ -117,11 +122,36 @@ class Build
                 ?? ($this->cpu->socket !== $this->board->socket ? self::MISMATCH : self::UNLISTED),
             'memory' => $this->memory->type && $this->memoryTypes() && ! in_array($this->memory->type, $this->memoryTypes())
                 ? self::MISMATCH
-                : $this->statusIn('memory_motherboard', 'memory_id', $this->memory->id)
+                : $this->memoryStatus()
                     ?? ($this->hasMemoryList() ? self::UNLISTED : self::NO_LIST),
             'storage' => $this->statusIn('motherboard_storage_device', 'storage_device_id', $this->storage->id)
                 ?? ($this->hasStorageList() ? self::UNLISTED : self::NO_LIST),
         };
+    }
+
+    /** @return list<string> notes of the board's memory list that name only processors of other series than the chosen one */
+    public function otherCpuNotes(): array
+    {
+        if ($this->board === null || $this->cpu === null) {
+            return [];
+        }
+
+        return $this->otherCpuNotes ??= DB::table('memory_motherboard')->where('motherboard_id', $this->board->id)
+            ->whereNotNull('note')->distinct()->pluck('note')
+            ->filter($this->isForOtherCpu(...))->values()->all();
+    }
+
+    /** Whether a note of the board's memory list names only processors of other series than the chosen one. */
+    public function isForOtherCpu(?string $note): bool
+    {
+        return $this->cpu !== null && $this->cpu->socket === $this->board?->socket && CpuSeries::covers($note, $this->cpu) === false;
+    }
+
+    private function memoryStatus(): ?string
+    {
+        $listed = DB::table('memory_motherboard')->where('motherboard_id', $this->board->id)->where('memory_id', $this->memory->id)->first('note');
+
+        return $listed === null ? null : ($this->isForOtherCpu($listed->note) ? self::OTHER_CPU : self::LISTED);
     }
 
     private function statusIn(string $table, string $column, int $id): ?string

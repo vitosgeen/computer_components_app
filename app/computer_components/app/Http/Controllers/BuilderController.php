@@ -20,7 +20,10 @@ class BuilderController extends Controller
             $step = $build->nextSlot() ?? 'summary';
         }
         $filters = array_filter(
-            array_intersect_key($input, ['q' => 1] + (PartsCatalog::FILTERS[$step] ?? [])), fn ($value) => $value !== '');
+            array_intersect_key($input, ['q' => 1] + ($step === 'memory' ? ['all' => 1] : []) + (PartsCatalog::FILTERS[$step] ?? [])), fn ($value) => $value !== '');
+
+        $showAll = ($filters['all'] ?? '') === '1'; // memory tested with other processors too
+        unset($filters['all']);
 
         // memory and storage are chosen from the board's lists
         $needsBoard = $build->board === null && in_array($step, ['memory', 'storage'], true);
@@ -29,9 +32,10 @@ class BuilderController extends Controller
             'build' => $build,
             'step' => $step,
             'filters' => $filters,
+            'showAll' => $showAll,
             'needsBoard' => $needsBoard,
             // a link to the builder with this build and some changes; null takes a part or a value away
             'link' => fn (array $changes) => route('builder', array_filter([...$build->ids(), ...$changes], fn ($value) => $value !== null)),
-        ] + ($step === 'summary' || $needsBoard ? [] : $catalog->forSlot($step, $build, $filters)));
+        ] + ($step === 'summary' || $needsBoard ? [] : $catalog->forSlot($step, $build, $filters, $showAll)));
     }
 }

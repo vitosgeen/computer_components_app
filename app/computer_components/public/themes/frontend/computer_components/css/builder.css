@@ -51,7 +51,7 @@
 .pcb-summary:hover { background: var(--accent-fill-hover); color: #fff; }
 
 .status { font-size: .875rem; font-weight: 600; color: var(--ok); }
-.status-unlisted, .status-no-list { color: var(--warn); }
+.status-unlisted, .status-no-list, .status-other-cpu { color: var(--warn); }
 .status-mismatch { color: var(--bad); }
 .status-note { color: var(--muted); }
 
@@ -74,6 +74,7 @@
 .part-photo img { border-radius: .4rem; background: #fff; width: 100%; height: 100%; object-fit: contain; }
 .part-maker { display: block; color: var(--muted); font-size: .9375rem; }
 .part-title { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
+.part .status { display: block; }
 .part-note { display: block; max-width: 60ch; color: var(--muted); font-size: .875rem; }
 .part-action { width: 1%; padding-right: 0 !important; text-align: right; }
 .chosen { color: var(--ok); font-weight: 600; }

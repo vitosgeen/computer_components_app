@@ -93,6 +93,29 @@ class BuilderTest extends TestCase
         $this->assertSame(['unlisted', 'unlisted'], array_map($unlisted->status(...), ['cpu', 'memory']));
     }
 
+    public function test_memory_is_offered_by_the_chosen_cpu_series(): void
+    {
+        $this->withLists->memories()->attach($this->memory('ONLY-9000', 'DDR5', 2), ['note' => 'Memory by 9XXX']);
+        $this->withLists->memories()->attach($this->memory('ONLY-7000', 'DDR5', 2), ['note' => 'Memory by 8XXXG, Memory by 7XXX']);
+        $build = ['cpu' => $this->am5->id, 'board' => $this->withLists->id, 'step' => 'memory'];
+
+        $this->builder($build)->assertSee('ONLY-9000')->assertSee('LISTED-D5')->assertDontSee('ONLY-7000')
+            ->assertSee('Show also 1 tested only with other processors');
+        $this->builder($build + ['all' => 1])->assertSee('ONLY-7000')->assertSee('Tested with other processors')->assertDontSee('Clear');
+        $this->builder($build + ['all' => 1, 'q' => 'nothing'])->assertSee('step=memory&amp;all=1">Clear', false);
+        $this->builder(['board' => $this->withLists->id, 'step' => 'memory'])->assertSee('ONLY-7000')->assertDontSee('other processors');
+
+        $status = fn (string $part) => (new Build($this->am5, $this->withLists, Memory::firstWhere('key', $part)))->status('memory');
+        $this->assertSame(['listed', 'other-cpu', 'listed'], array_map($status, ['ONLY-9000', 'ONLY-7000', 'LISTED-D5']));
+    }
+
+    public function test_a_list_made_only_with_other_cpus_is_shown_whole(): void
+    {
+        $this->withoutLists->memories()->attach($this->otherMemory, ['note' => 'Memory by RX-3X00']);
+        $this->builder(['cpu' => $this->am4->id, 'board' => $this->withoutLists->id])
+            ->assertSee('OTHER-D4')->assertSee('only with processors of other series')->assertDontSee('Show also');
+    }
+
     public function test_a_complete_build_opens_its_summary(): void
     {
         $this->builder(['cpu' => $this->am5->id, 'board' => $this->withLists->id, 'memory' => $this->listedMemory->id, 'storage' => $this->listedDrive->id])

@@ -10,7 +10,7 @@
 @if ($parts->isEmpty())
     <p class="lead-text">Nothing matches{{ $filters ? ' these filters' : '' }}.
         @if ($filters)
-            <a href="{{ $link(['step' => $step]) }}">Clear the filters</a>
+            <a href="{{ $link(['step' => $step, 'all' => $showAll ? 1 : null]) }}">Clear the filters</a>
         @endif
     </p>
 @else
@@ -52,6 +52,9 @@
                                     <span class="part-maker">{{ $maker }}</span>
                                 @endif
                                 <span class="part-title">{{ $title }}</span>
+                                @if ($step === 'memory' && $build->isForOtherCpu($part->note))
+                                    @include(theme_path('frontend', 'partials.builder.status'), ['status' => 'other-cpu', 'short' => true])
+                                @endif
                                 @if ($part->note)
                                     <span class="part-note">{{ $step === 'memory' ? 'Tested with ' . str_ireplace('Memory by ', '', $part->note) : $part->note }}</span>
                                 @endif

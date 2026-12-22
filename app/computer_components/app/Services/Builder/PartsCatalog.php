@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The parts offered for a slot of a build: those that go with what is already chosen.
- * Each method gives ['parts' => a page of them, 'options' => values to filter by, by filter name].
+ * forSlot() gives ['parts' => a page of them, 'options' => values to filter by, by filter name,
+ * 'otherCpu' => how many modules of the board's list were tested only with other processors, 'allOtherCpu' => whether all were].
  */
 class PartsCatalog
 {
@@ -36,7 +37,7 @@ class PartsCatalog
     ];
 
     /** @param  array<string, string>  $filters */
-    public function forSlot(string $slot, Build $build, array $filters): array
+    public function forSlot(string $slot, Build $build, array $filters, bool $showAll = false): array
     {
         $query = match ($slot) {
             'cpu' => $this->cpus($build),
@@ -44,6 +45,7 @@ class PartsCatalog
             'memory' => $this->memories($build),
             'storage' => $this->storage($build),
         };
+        [$otherCpu, $allOtherCpu] = $slot === 'memory' ? $this->setAsideOtherCpu($query, $build, $showAll) : [0, false];
         $options = [];
         foreach (self::FILTERS[$slot] as $name => $column) {
             $options[$name] = $this->options($query, $name, $column);
@@ -55,7 +57,27 @@ class PartsCatalog
         }
         $this->search($query, self::SEARCH[$slot], $filters['q'] ?? '');
 
-        return ['parts' => $this->page($slot, $query), 'options' => $options];
+        return ['parts' => $this->page($slot, $query), 'options' => $options, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
+    }
+
+    /**
+     * Leaves out memory tested only with processors of other series, unless all is asked for or nothing else is left.
+     *
+     * @return array{int, bool} how many such modules the list has and whether it has only them
+     */
+    private function setAsideOtherCpu(Builder $query, Build $build, bool $all): array
+    {
+        $notes = $build->otherCpuNotes();
+        if (! $notes) {
+            return [0, false];
+        }
+        $others = $query->clone()->whereIn('l.note', $notes)->count();
+        $only = $others > 0 && $others === $query->clone()->count();
+        if (! $all && ! $only) {
+            $query->where(fn (Builder $query) => $query->whereNull('l.note')->orWhereNotIn('l.note', $notes));
+        }
+
+        return [$others, $only];
     }
 
     private function cpus(Build $build): Builder

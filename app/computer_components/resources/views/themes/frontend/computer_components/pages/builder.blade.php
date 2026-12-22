@@ -41,7 +41,7 @@
                         @break
                     @case('memory')
                         @if ($build->hasMemoryList())
-                            Modules {{ $build->board->manufacturer->name }} tested on the {{ $build->board->title }}.
+                            Modules {{ $build->board->manufacturer->name }} tested on the {{ $build->board->title }}{{ $otherCpu && ! $allOtherCpu && ! $showAll ? ' with processors like the ' . $build->cpu->name : '' }}.
                         @endif
                         @break
                     @case('storage')
@@ -51,6 +51,18 @@
                         @break
                 @endswitch
             </p>
+            @if ($allOtherCpu)
+                <p class="notice">{{ $build->board->manufacturer->name }} tested memory on this board only with processors of other series
+                    than the {{ $build->cpu->name }}. These modules may still work with it.</p>
+            @elseif ($otherCpu)
+                <p>
+                    @if ($showAll)
+                        <a href="{{ $link(['step' => 'memory'] + $filters) }}">Show only memory tested with processors like the {{ $build->cpu->name }}</a>
+                    @else
+                        <a href="{{ $link(['step' => 'memory', 'all' => 1] + $filters) }}">Show also {{ number_format($otherCpu) }} tested only with other processors</a>
+                    @endif
+                </p>
+            @endif
             @if ($step === 'memory' && ! $build->hasMemoryList())
                 <p class="notice">We have no memory list from {{ $build->board->manufacturer->name }} for the {{ $build->board->title }}.
                     @if ($build->memoryTypes())
