@@ -22,8 +22,8 @@ export default function AdminLayout({ header, children }) {
                 </Link>
               </li>
               <li>
-                <Link href="/admin/motherboards" className="text-blue-600 hover:underline">
-                  Motherboards
+                <Link href="/dashboard" className="text-blue-600 hover:underline">
+                  Dashboard
                 </Link>
               </li>
             </ul>

@@ -93,6 +93,21 @@ class BuilderTest extends TestCase
         $this->assertSame(['unlisted', 'unlisted'], array_map($unlisted->status(...), ['cpu', 'memory']));
     }
 
+    public function test_a_board_without_a_cpu_list_gets_cpus_of_boards_with_its_chipset(): void
+    {
+        $this->withLists->forceFill(['chipset' => 'B650'])->save();
+        $bare = $this->board('GALAX', 'B650 Bare', 'AM5', 'DDR5');
+        $bare->forceFill(['chipset' => 'B650'])->save();
+        $this->builder(['board' => $bare->id])->assertSee('Ryzen 7 9800X3D')->assertDontSee('Ryzen 5 5600X')
+            ->assertSee('no processor list from GALAX');
+        $status = fn (Cpu $cpu) => (new Build($cpu, $bare))->status('cpu');
+        $this->assertSame(['no-list', 'mismatch'], [$status($this->am5), $status($this->am4)]);
+
+        // a chipset we do not know: the socket decides, and a board without a link gets none
+        $bare->forceFill(['chipset' => null, 'link' => null])->save();
+        $this->builder(['board' => $bare->id])->assertSee('Ryzen 7 9800X3D')->assertSee('other AM5 boards')->assertDontSee('href=""', false);
+    }
+
     public function test_memory_is_offered_by_the_chosen_cpu_series(): void
     {
         $this->withLists->memories()->attach($this->memory('ONLY-9000', 'DDR5', 2), ['note' => 'Memory by 9XXX']);
@@ -138,6 +153,26 @@ class BuilderTest extends TestCase
         $this->builder(['q' => '%'])->assertSee('Nothing matches');
         $this->builder(['socket' => 'AM4'])->assertSee('Ryzen 5 5600X')->assertDontSee('Ryzen 7 9800X3D');
         $this->builder(['step' => 'board', 'maker' => $this->withLists->manufacturer_id])->assertSee('B650 Listed')->assertDontSee('B550 Bare');
+    }
+
+    public function test_a_filter_narrows_the_next_ones(): void
+    {
+        foreach (['LGA1700', 'LGA1851'] as $socket) {
+            $intel = $this->cpu("Core $socket", $socket);
+            $intel->update(['brand' => 'Intel']);
+            $this->withLists->cpus()->attach($intel);
+        }
+        $option = fn (string $value) => '<option value="'.$value.'"';
+
+        $this->builder(['step' => 'cpu'])->assertSee($option('AM5'), false)->assertSee($option('LGA1700'), false);
+        $this->builder(['step' => 'cpu', 'brand' => 'Intel'])->assertSee($option('LGA1700'), false)->assertDontSee($option('AM5'), false)
+            ->assertSee($option('AMD'), false);
+        // the socket left from AMD does not empty the Intel list
+        $this->builder(['step' => 'cpu', 'brand' => 'Intel', 'socket' => 'AM5'])->assertSee('Core LGA1700')->assertSee('Core LGA1851')
+            ->assertDontSee('Ryzen');
+        $this->board('ASUS', 'Z790 Other', 'LGA1700', 'DDR5');
+        $this->builder(['step' => 'board', 'maker' => $this->withLists->manufacturer_id])
+            ->assertSee($option('LGA1700'), false)->assertDontSee($option('AM4'), false);
     }
 
     public function test_thumbnails(): void

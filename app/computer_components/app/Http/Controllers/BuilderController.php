@@ -28,7 +28,7 @@ class BuilderController extends Controller
         // memory and storage are chosen from the board's lists
         $needsBoard = $build->board === null && in_array($step, ['memory', 'storage'], true);
 
-        return view(theme_path('frontend', 'pages.builder'), [
+        return view(theme_path('frontend', 'pages.builder'), array_merge([
             'build' => $build,
             'step' => $step,
             'filters' => $filters,
@@ -36,6 +36,6 @@ class BuilderController extends Controller
             'needsBoard' => $needsBoard,
             // a link to the builder with this build and some changes; null takes a part or a value away
             'link' => fn (array $changes) => route('builder', array_filter([...$build->ids(), ...$changes], fn ($value) => $value !== null)),
-        ] + ($step === 'summary' || $needsBoard ? [] : $catalog->forSlot($step, $build, $filters, $showAll)));
+        ], $step === 'summary' || $needsBoard ? [] : $catalog->forSlot($step, $build, $filters, $showAll)));
     }
 }

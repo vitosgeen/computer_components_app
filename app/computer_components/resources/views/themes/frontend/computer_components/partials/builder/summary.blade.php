@@ -21,7 +21,7 @@
                     @if ($status = $build->status($slot))
                         <span>@include(theme_path('frontend', 'partials.builder.status'), ['short' => false])</span>
                     @endif
-                    @if ($slot === 'board')
+                    @if ($slot === 'board' && $build->board->link)
                         <a href="{{ $build->board->link }}" rel="noopener noreferrer" target="_blank">Manufacturer's page</a>
                     @endif
                 @else

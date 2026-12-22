@@ -100,6 +100,11 @@ class Build
         return array_values(array_filter(explode('/', (string) $this->board?->memory_type)));
     }
 
+    public function hasCpuList(): bool
+    {
+        return $this->hasList('cpu_motherboard');
+    }
+
     public function hasMemoryList(): bool
     {
         return $this->hasList('memory_motherboard');
@@ -119,7 +124,12 @@ class Build
 
         return match ($slot) {
             'cpu' => $this->statusIn('cpu_motherboard', 'cpu_id', $this->cpu->id)
-                ?? ($this->cpu->socket !== $this->board->socket ? self::MISMATCH : self::UNLISTED),
+                ?? match (true) {
+                    $this->cpu->socket === $this->board->socket => $this->hasCpuList() ? self::UNLISTED : self::NO_LIST,
+                    // FM2 processors go into FM2+ boards, so another socket alone does not tell
+                    ! $this->hasCpuList() && PartsCatalog::likelyCpus($this->board)->whereKey($this->cpu->id)->exists() => self::NO_LIST,
+                    default => self::MISMATCH,
+                },
             'memory' => $this->memory->type && $this->memoryTypes() && ! in_array($this->memory->type, $this->memoryTypes())
                 ? self::MISMATCH
                 : $this->memoryStatus()

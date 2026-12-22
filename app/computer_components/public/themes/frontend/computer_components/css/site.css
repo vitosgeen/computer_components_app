@@ -54,6 +54,18 @@ a:hover { color: var(--accent); }
 .navbar-toggler { margin-left: auto; }
 .footer { margin-top: 3rem; padding: 1.25rem; border-top: 1px solid var(--line); background: var(--footer); text-align: center; }
 
+.article { max-width: 50rem; padding-block: 2.5rem 1rem; }
+.article h1 { margin: 0 0 1rem; font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem); font-weight: 700; letter-spacing: -.015em; }
+.article h2 { margin: 2rem 0 .6rem; font-size: 1.35rem; font-weight: 700; }
+.article li { margin-bottom: .6rem; }
+.article .marks { margin-bottom: 2rem; }
+.article .marks div { padding: .7rem 0; border-top: 1px solid var(--line); }
+.status { color: var(--ok); font-size: .875rem; font-weight: 600; }
+.status-unlisted, .status-no-list, .status-other-cpu { color: var(--warn); }
+.status-mismatch { color: var(--bad); }
+.status-note { color: var(--muted); }
+.article .status { display: block; font-size: 1rem; }
+
 @media (max-width: 991.98px) {
     .topbar .navbar-nav { gap: 0; }
     .topbar .nav-link { padding: .6rem 0; }

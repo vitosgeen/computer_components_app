@@ -32,8 +32,8 @@
             <p class="lead-text">
                 @switch($step)
                     @case('cpu')
-                        {{ $build->board ? 'Processors ' . $build->board->manufacturer->name . ' lists for the ' . $build->board->title . '.'
-                            : 'Next you will see only the motherboards whose manufacturer lists this processor.' }}
+                        {{ $build->board && $build->hasCpuList() ? 'Processors ' . $build->board->manufacturer->name . ' lists for the ' . $build->board->title . '.'
+                            : ($build->board ? '' : 'Next you will see only the motherboards whose manufacturer lists this processor.') }}
                         @break
                     @case('board')
                         {{ $build->cpu ? 'Motherboards whose manufacturer lists the ' . $build->cpu->name . '.'
@@ -63,7 +63,11 @@
                     @endif
                 </p>
             @endif
-            @if ($step === 'memory' && ! $build->hasMemoryList())
+            @if ($step === 'cpu' && $build->board && ! $build->hasCpuList())
+                <p class="notice">We have no processor list from {{ $build->board->manufacturer->name }} for the {{ $build->board->title }}.
+                    These processors are listed for other {{ \App\Services\Builder\PartsCatalog::chipsetHasCpus($build->board) ? $build->board->chipset : $build->board->socket }} boards, not confirmed for this one.
+                    Check the board's page first.</p>
+            @elseif ($step === 'memory' && ! $build->hasMemoryList())
                 <p class="notice">We have no memory list from {{ $build->board->manufacturer->name }} for the {{ $build->board->title }}.
                     @if ($build->memoryTypes())
                         These are {{ implode(' and ', $build->memoryTypes()) }} modules tested on other boards, not confirmed for this one.

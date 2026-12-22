@@ -50,10 +50,6 @@
 .pcb-summary { order: 4; grid-column: 1 / -1; padding: .55rem; border-radius: .5rem; background: var(--accent-fill); color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
 .pcb-summary:hover { background: var(--accent-fill-hover); color: #fff; }
 
-.status { font-size: .875rem; font-weight: 600; color: var(--ok); }
-.status-unlisted, .status-no-list, .status-other-cpu { color: var(--warn); }
-.status-mismatch { color: var(--bad); }
-.status-note { color: var(--muted); }
 
 /* filters */
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin: 1.25rem 0; }

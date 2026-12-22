@@ -56,8 +56,7 @@
         <section class="budget panel">
             <h2>Choose your budget</h2>
             <div class="budget-ranges">
-                <a class="btn btn-outline-primary" href="#build-budget">Under $500</a>
-                <a class="btn btn-outline-primary" href="#build-budget">$500 – $1000</a>
+                <a class="btn btn-outline-primary" href="#build-budget">Under $1000</a>
                 <a class="btn btn-outline-primary" href="#build-streaming">$1000 – $1500</a>
                 <a class="btn btn-outline-primary" href="#build-creator">$1500+</a>
             </div>

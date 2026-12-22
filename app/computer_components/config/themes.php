@@ -30,6 +30,6 @@
  */
 
 return [
-    'frontend' => env('FRONTEND_THEME', 'default'),
+    'frontend' => env('FRONTEND_THEME', 'computer_components'),
     'admin' => env('ADMIN_THEME', 'default'),
 ];

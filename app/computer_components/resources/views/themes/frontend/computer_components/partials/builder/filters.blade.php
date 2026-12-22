@@ -22,9 +22,6 @@
                 <span>{{ $labels[$name] }}</span>
                 <select class="form-select" name="{{ $name }}" onchange="this.form.submit()">
                     <option value="">Any</option>
-                    @if (isset($filters[$name]) && ! isset($values[$filters[$name]]))
-                        <option value="{{ $filters[$name] }}" selected>{{ $filters[$name] }}</option>
-                    @endif
                     @foreach ($values as $value => $text)
                         <option value="{{ $value }}" @selected((string) $value === ($filters[$name] ?? null))>{{ $name === 'capacity' ? "$text GB" : $text }}</option>
                     @endforeach

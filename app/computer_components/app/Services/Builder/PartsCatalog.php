@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The parts offered for a slot of a build: those that go with what is already chosen.
  * forSlot() gives ['parts' => a page of them, 'options' => values to filter by, by filter name,
- * 'otherCpu' => how many modules of the board's list were tested only with other processors, 'allOtherCpu' => whether all were].
+ * 'filters' => the filters that were applied, 'otherCpu' => how many modules of the board's list were tested only with other processors, 'allOtherCpu' => whether all were].
  */
 class PartsCatalog
 {
@@ -49,15 +49,21 @@ class PartsCatalog
         $options = [];
         foreach (self::FILTERS[$slot] as $name => $column) {
             $options[$name] = $this->options($query, $name, $column);
-        }
-        foreach (self::FILTERS[$slot] as $name => $column) {
-            if (($filters[$name] ?? '') !== '') {
-                $query->where($column, $filters[$name]);
+            if (($filters[$name] ?? '') === '') {
+                continue;
+            }
+            // each filter narrows the next ones; a value left from another choice (an AMD socket after Intel is chosen) is dropped
+            $value = $options[$name]->keys()->first(fn ($key) => mb_strtolower((string) $key) === mb_strtolower($filters[$name]));
+            if ($value === null) {
+                unset($filters[$name]);
+            } else {
+                $filters[$name] = (string) $value;
+                $query->where($column, $value);
             }
         }
         $this->search($query, self::SEARCH[$slot], $filters['q'] ?? '');
 
-        return ['parts' => $this->page($slot, $query), 'options' => $options, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
+        return ['parts' => $this->page($slot, $query), 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
     }
 
     /**
@@ -80,13 +86,34 @@ class PartsCatalog
         return [$others, $only];
     }
 
+    /**
+     * For a board without a processor list: the processors listed for other boards with its socket and chipset.
+     * The socket alone is not enough: LGA1151 boards take either the 6th and 7th or the 8th and 9th generation.
+     */
+    public static function likelyCpus(Motherboard $board): Builder
+    {
+        $links = fn () => DB::table('cpu_motherboard as l')->join('motherboards as o', 'o.id', '=', 'l.motherboard_id')
+            ->whereIn('o.id', Motherboard::pickable()->select('motherboards.id'))->where('o.socket', $board->socket);
+
+        return Cpu::query()->whereIn('cpus.id', $links()
+            ->when(self::chipsetHasCpus($board), fn ($query) => $query->where('o.chipset', $board->chipset))->select('l.cpu_id'));
+    }
+
+    /** Whether some offered board with the socket and the chipset of this one has a processor list. */
+    public static function chipsetHasCpus(Motherboard $board): bool
+    {
+        return $board->chipset !== null
+            && Motherboard::pickable()->where('socket', $board->socket)->where('chipset', $board->chipset)->has('cpus')->exists();
+    }
+
     private function cpus(Build $build): Builder
     {
+        $onlyLikely = $build->board !== null && ! $build->hasCpuList();
         $boards = DB::table('cpu_motherboard')->whereIn('motherboard_id', Motherboard::pickable()->select('motherboards.id'))
-            ->when($build->board, fn ($query) => $query->where('motherboard_id', $build->board->id))
+            ->when($build->board && ! $onlyLikely, fn ($query) => $query->where('motherboard_id', $build->board->id))
             ->groupBy('cpu_id')->select('cpu_id')->selectRaw('count(*) as boards_count');
 
-        return Cpu::query()->joinSub($boards, 'b', 'b.cpu_id', '=', 'cpus.id');
+        return ($onlyLikely ? self::likelyCpus($build->board) : Cpu::query())->joinSub($boards, 'b', 'b.cpu_id', '=', 'cpus.id');
     }
 
     private function boards(Build $build): Builder

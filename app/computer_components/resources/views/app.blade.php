@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title inertia>{{ config('app.name', 'Laravel') }}</title>
+        <title inertia>BuildYourPC</title>
 
         @include('theme-script')
         <link rel="stylesheet" href="{{ theme_asset('css/theme.css') }}">
