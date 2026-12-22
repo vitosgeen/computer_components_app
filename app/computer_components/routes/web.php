@@ -5,7 +5,9 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ManufacturerController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PartController;
 use App\Http\Controllers\ProfileController;
+use App\Services\Builder\PartPage;
 use Illuminate\Support\Facades\Route;
 
 // routes without authentication and without inertia
@@ -13,6 +15,8 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/guides', [PageController::class, 'guides'])->name('guides');
 Route::get('/support', [PageController::class, 'support'])->name('support');
 Route::get('/builder', [BuilderController::class, 'show'])->name('builder');
+Route::get('/{kind}', [PartController::class, 'index'])->whereIn('kind', array_keys(PartPage::KINDS))->name('parts');
+Route::get('/{kind}/{part}', [PartController::class, 'show'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}(-.*)?')->name('part');
 // routes with inertia
 
 Route::get('/dashboard', [DashboardController::class, 'index'])

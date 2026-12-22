@@ -33,6 +33,17 @@ class Motherboard extends Model
         };
     }
 
+    /** A photo for the board's own page: one there, so the original will do where the site has no smaller one. */
+    public function photo(): ?string
+    {
+        return match ($this->imageHost()) {
+            null, 'www.colorfulgroup.com' => null,
+            'dlcdnwebimgs.asus.com' => rtrim($this->image, '/').'/w480/h480',
+            'static.gigabyte.com' => rtrim($this->image, '/').'/webp/500',
+            default => $this->image,
+        };
+    }
+
     /** Colorful does not let other sites use its photos, ASUS and GIGABYTE give small versions themselves. */
     public function needsLocalThumbnail(): bool
     {

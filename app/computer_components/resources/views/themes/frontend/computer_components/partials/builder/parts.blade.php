@@ -39,7 +39,7 @@
         <tbody>
             @foreach ($parts as $part)
                 @php
-                    $bios = in_array(strtolower((string) $part->bios), ['', 'all', 'n/a', '-'], true) ? null : $part->bios;
+                    $bios = \App\Services\Builder\PartPage::bios($part->bios);
                     [$title, $cells] = match ($step) {
                         'cpu' => [$part->name, [$part->socket, $part->cores, $part->frequency, $part->tdp, $part->boards_count]],
                         'board' => [$part->title, [$part->socket, $part->chipset, $part->form_factor,
@@ -52,17 +52,12 @@
                 <tr @class(['is-chosen' => $part->id === $chosen])>
                     <th scope="row">
                         <div class="part">
-                            <span class="part-photo">
-                                @if ($step === 'board' && ($photo = $part->thumbnail()))
-                                    <img src="{{ $photo }}" alt="" loading="lazy" onload="this.dataset.loaded = 1" onerror="this.remove()">
-                                @endif
-                                @include(theme_path('frontend', 'partials.builder.tile'), ['slot' => $step, 'maker' => $maker ?? $part->brand])
-                            </span>
+                            @include(theme_path('frontend', 'partials.builder.photo'), ['of' => $part, 'slot' => $step, 'maker' => $maker ?? $part->brand])
                             <span>
                                 @if ($maker)
                                     <span class="part-maker">{{ $maker }}</span>
                                 @endif
-                                <span class="part-title">{{ $title }}</span>
+                                <a class="part-title" href="{{ \App\Services\Builder\PartPage::url($part, $build->ids()) }}">{{ $title }}</a>
                                 @if ($step === 'memory' && $build->isForOtherCpu($part->note))
                                     @include(theme_path('frontend', 'partials.builder.status'), ['status' => 'other-cpu', 'short' => true])
                                 @endif

@@ -16,7 +16,7 @@
             </dt>
             <dd>
                 @if ($build->$slot)
-                    <span class="part-title">{{ $build->title($slot) }}</span>
+                    <a class="part-title" href="{{ \App\Services\Builder\PartPage::url($build->$slot, $build->ids()) }}">{{ $build->title($slot) }}</a>
                     <span class="summary-details">{{ implode(', ', array_filter($details[$slot])) }}</span>
                     @if ($status = $build->status($slot))
                         <span>@include(theme_path('frontend', 'partials.builder.status'), ['short' => false])</span>

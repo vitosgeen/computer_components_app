@@ -88,8 +88,9 @@ class PartsCatalog
     /**
      * @param  array<string, string>  $filters
      * @param  string  $sort  a name from SORTS, with a minus for the descending order
+     * @param  ?int  $page  the one in the URL if not given
      */
-    public function forSlot(string $slot, Build $build, array $filters, bool $showAll = false, string $sort = ''): array
+    public function forSlot(string $slot, Build $build, array $filters, bool $showAll = false, string $sort = '', ?int $page = null): array
     {
         $query = match ($slot) {
             'cpu' => $this->cpus($build),
@@ -122,7 +123,7 @@ class PartsCatalog
         }
         $this->sort($query, $slot, $sort);
 
-        return ['parts' => $this->page($slot, $query, $build), 'otherBoards' => $otherBoards, 'sort' => $sort, 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
+        return ['parts' => $this->page($slot, $query, $build, $page), 'otherBoards' => $otherBoards, 'sort' => $sort, 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
     }
 
     /**
@@ -298,7 +299,7 @@ class PartsCatalog
         }
     }
 
-    private function page(string $slot, Builder $query, Build $build): LengthAwarePaginator
+    private function page(string $slot, Builder $query, Build $build, ?int $page): LengthAwarePaginator
     {
         $tables = collect($query->getQuery()->joins)->pluck('table');
         $linked = $tables->contains(fn ($table) => is_string($table) && str_ends_with($table, ' as l'));
@@ -319,6 +320,6 @@ class PartsCatalog
             'storage' => $query->select('storage_devices.*')->orderBy('storage_devices.vendor')->orderBy('storage_devices.model'),
         };
 
-        return $query->orderBy($query->getModel()->getQualifiedKeyName())->paginate(self::PER_PAGE)->withQueryString();
+        return $query->orderBy($query->getModel()->getQualifiedKeyName())->paginate(self::PER_PAGE, page: $page)->withQueryString();
     }
 }
