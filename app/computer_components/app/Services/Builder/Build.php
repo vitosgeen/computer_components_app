@@ -82,9 +82,39 @@ class Build
         return count($this->ids()) === count(self::SLOTS);
     }
 
-    /** The first empty slot, or null when the build is complete. */
+    /** Whether no other slot is filled: the build starts with this one. */
+    public function startsWith(string $slot): bool
+    {
+        return array_diff_key($this->ids(), [$slot => true]) === [];
+    }
+
+    /** Whether some board lists the part; an old link may have memory or a drive that none does. */
+    public function isListed(string $slot): bool
+    {
+        return $slot === 'cpu' || $this->$slot?->boards_count > 0;
+    }
+
+    /** The chosen parts but the board in words: "Core i5-12400 and Kingston KF556C36-16"; for a slot, only those that limit it. */
+    public function partNames(string $except = ''): string
+    {
+        $names = array_filter([
+            'cpu' => $this->cpu?->name,
+            'memory' => $this->memory ? $this->memory->vendor.' '.$this->memory->part_number : null,
+            'storage' => $this->title('storage'),
+        ]);
+        if ($except !== '') {
+            $names = array_filter($names, fn (string $slot) => $slot !== $except && $this->isListed($slot), ARRAY_FILTER_USE_KEY);
+        }
+
+        return implode(' and ', $names);
+    }
+
+    /** The slot to fill next, or null when the build is complete. Memory or a drive is followed by a board for it. */
     public function nextSlot(): ?string
     {
+        if ($this->board === null && ($this->memory || $this->storage)) {
+            return 'board';
+        }
         foreach (self::SLOTS as $slot) {
             if ($this->$slot === null) {
                 return $slot;

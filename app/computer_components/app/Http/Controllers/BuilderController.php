@@ -20,22 +20,18 @@ class BuilderController extends Controller
             $step = $build->nextSlot() ?? 'summary';
         }
         $filters = array_filter(
-            array_intersect_key($input, ['q' => 1] + ($step === 'memory' ? ['all' => 1] : []) + (PartsCatalog::FILTERS[$step] ?? [])), fn ($value) => $value !== '');
+            array_intersect_key($input, ['q' => 1] + ($step === 'memory' || ($step === 'board' && ($build->memory || $build->storage)) ? ['all' => 1] : []) + (PartsCatalog::FILTERS[$step] ?? [])), fn ($value) => $value !== '');
 
-        $showAll = ($filters['all'] ?? '') === '1'; // memory tested with other processors too
+        $showAll = ($filters['all'] ?? '') === '1'; // parts that are not on the lists for the rest of the build too
         unset($filters['all']);
-
-        // memory and storage are chosen from the board's lists
-        $needsBoard = $build->board === null && in_array($step, ['memory', 'storage'], true);
 
         return view(theme_path('frontend', 'pages.builder'), array_merge([
             'build' => $build,
             'step' => $step,
             'filters' => $filters,
             'showAll' => $showAll,
-            'needsBoard' => $needsBoard,
             // a link to the builder with this build and some changes; null takes a part or a value away
             'link' => fn (array $changes) => route('builder', array_filter([...$build->ids(), ...$changes], fn ($value) => $value !== null)),
-        ], $step === 'summary' || $needsBoard ? [] : $catalog->forSlot($step, $build, $filters, $showAll, $input['sort'] ?? '')));
+        ], $step === 'summary' ? [] : $catalog->forSlot($step, $build, $filters, $showAll, $input['sort'] ?? '')));
     }
 }

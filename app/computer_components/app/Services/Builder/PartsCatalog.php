@@ -10,12 +10,14 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The parts offered for a slot of a build: those that go with what is already chosen.
  * forSlot() gives ['parts' => a page of them, 'options' => values to filter by, by filter name,
  * 'filters' and 'sort' => those that were applied,
- * 'otherCpu' => how many modules of the board's list were tested only with other processors, 'allOtherCpu' => whether all were].
+ * 'otherCpu' => how many modules of the board's list were tested only with other processors, 'allOtherCpu' => whether all were,
+ * 'otherBoards' => how many boards may take the chosen memory and drive, but do not list them].
  */
 class PartsCatalog
 {
@@ -28,6 +30,13 @@ class PartsCatalog
             'form' => 'motherboards.form_factor', 'ram' => 'motherboards.memory_type'],
         'memory' => ['vendor' => 'memories.vendor', 'capacity' => 'memories.total_gb', 'modules' => 'memories.modules'],
         'storage' => ['vendor' => 'storage_devices.vendor', 'kind' => 'storage_devices.type'],
+    ];
+
+    /** Manufacturers' lists: table and id of the part. */
+    private const LISTS = [
+        'cpu' => ['cpu_motherboard', 'cpu_id'],
+        'memory' => ['memory_motherboard', 'memory_id'],
+        'storage' => ['motherboard_storage_device', 'storage_device_id'],
     ];
 
     private const SEARCH = [
@@ -64,11 +73,13 @@ class PartsCatalog
             'size' => ['desc', ['memories.total_gb', 'memories.modules']],
             'type' => ['desc', ['memories.type']],
             'speed' => ['desc', ['nullif(memories.speed + 0, 0)']], // or the speed tested on the board, see sort()
+            'boards' => ['desc', ['memories.boards_count']],
             'timing' => ['asc', ["nullif(replace(replace(upper(memories.timing), 'C', ''), 'L', '') + 0, 0)", 'memories.timing']],
         ],
         'storage' => [
             'name' => ['asc', ['storage_devices.vendor', 'storage_devices.model']],
             'type' => ['asc', ['storage_devices.type']],
+            'boards' => ['desc', ['storage_devices.boards_count']],
             'interface' => ['asc', ["nullif(storage_devices.interface, 'N/A')"]],
             'size' => ['desc', ["nullif(storage_devices.size + 0, 0) * case when storage_devices.size like '%T%' then 1000 else 1 end"]],
         ],
@@ -82,11 +93,13 @@ class PartsCatalog
     {
         $query = match ($slot) {
             'cpu' => $this->cpus($build),
-            'board' => $this->boards($build),
+            'board' => $this->boards($build, $showAll),
             'memory' => $this->memories($build),
             'storage' => $this->storage($build),
         };
         [$otherCpu, $allOtherCpu] = $slot === 'memory' ? $this->setAsideOtherCpu($query, $build, $showAll) : [0, false];
+        $otherBoards = $slot === 'board' && ($build->memory || $build->storage)
+            ? $this->boards($build, true)->count() - $this->boards($build, false)->count() : 0;
         $options = [];
         foreach (self::FILTERS[$slot] as $name => $column) {
             $options[$name] = $this->options($query, $name, $column);
@@ -109,7 +122,7 @@ class PartsCatalog
         }
         $this->sort($query, $slot, $sort);
 
-        return ['parts' => $this->page($slot, $query), 'sort' => $sort, 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
+        return ['parts' => $this->page($slot, $query, $build), 'otherBoards' => $otherBoards, 'sort' => $sort, 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
     }
 
     /**
@@ -155,22 +168,72 @@ class PartsCatalog
     private function cpus(Build $build): Builder
     {
         $onlyLikely = $build->board !== null && ! $build->hasCpuList();
-        $boards = DB::table('cpu_motherboard')->whereIn('motherboard_id', Motherboard::pickable()->select('motherboards.id'))
+        $boards = DB::table('cpu_motherboard')->whereIn('motherboard_id', $build->board ? Motherboard::pickable()->select('motherboards.id') : $this->boardsListing($build, 'cpu'))
             ->when($build->board && ! $onlyLikely, fn ($query) => $query->where('motherboard_id', $build->board->id))
             ->groupBy('cpu_id')->select('cpu_id')->selectRaw('count(*) as boards_count');
 
         return ($onlyLikely ? self::likelyCpus($build->board) : Cpu::query())->joinSub($boards, 'b', 'b.cpu_id', '=', 'cpus.id');
     }
 
-    private function boards(Build $build): Builder
+    /** Ids of the boards that list every chosen part, but the one in the given slot. */
+    private function boardsListing(Build $build, string $except): Builder
     {
-        return Motherboard::pickable()->with('manufacturer')->when($build->cpu, fn (Builder $query) => $query
+        $query = Motherboard::pickable()->select('motherboards.id');
+        foreach (self::LISTS as $slot => [$table, $id]) {
+            $part = $slot === $except ? null : $build->$slot;
+            if ($part && $build->isListed($slot)) { // a part that no board lists would leave nothing to choose
+                $query->whereIn('motherboards.id', DB::table($table)->where($id, $part->id)->select('motherboard_id'));
+            }
+        }
+
+        return $query;
+    }
+
+    /**
+     * The boards that list the chosen processor, memory and drive. With $showAll memory and drives need not be listed,
+     * but memory has to be of the board's type and have a slot for each module.
+     */
+    private function boards(Build $build, bool $showAll): Builder
+    {
+        $query = Motherboard::pickable()->with('manufacturer')->when($build->cpu, fn (Builder $query) => $query
             ->join('cpu_motherboard as l', fn ($join) => $join->on('l.motherboard_id', '=', 'motherboards.id')->where('l.cpu_id', $build->cpu->id)));
+        foreach (['memory', 'storage'] as $slot) {
+            if ($build->$slot) {
+                [$table, $id] = self::LISTS[$slot];
+                $query->join("$table as listed_$slot", fn ($join) => $join->on("listed_$slot.motherboard_id", '=', 'motherboards.id')
+                    ->where("listed_$slot.$id", $build->$slot->id), type: $showAll ? 'left' : 'inner');
+            }
+        }
+        if ($showAll && $build->memory) {
+            $query->where(fn (Builder $query) => $query->whereNotNull('listed_memory.memory_id')->when($build->memory->type, fn ($query, $type) => $query->orWhere(fn (Builder $query) => $query
+                ->where('motherboards.memory_type', 'like', "%$type%")
+                ->where(fn ($query) => $query->whereNull('motherboards.memory_slots')
+                    ->orWhere('motherboards.memory_slots', '>=', $build->memory->modules ?? 1)))));
+        }
+
+        return $query;
+    }
+
+    /** Memory or drives to start a build with: those on the lists of the boards that take the other chosen parts. */
+    private function partsWithoutBoard(string $slot, Build $build): Builder
+    {
+        $query = $slot === 'memory' ? Memory::query() : StorageDevice::query();
+        if ($build->partNames($slot) === '') {
+            return $query->where('boards_count', '>', 0);
+        }
+        [$table, $id] = self::LISTS[$slot];
+
+        // the ids are read once: the page needs several queries and each would go through the links again
+        return $query->whereIntegerInRaw($query->getModel()->getQualifiedKeyName(),
+            DB::table($table)->whereIn('motherboard_id', $this->boardsListing($build, $slot))->distinct()->pluck($id));
     }
 
     /** The board's memory list; without one, any memory of the board's type that has slots enough. */
     private function memories(Build $build): Builder
     {
+        if ($build->board === null) {
+            return $this->partsWithoutBoard('memory', $build);
+        }
         $types = $build->memoryTypes();
         if ($build->hasMemoryList()) {
             return Memory::query()
@@ -186,6 +249,9 @@ class PartsCatalog
     /** The board's storage list; without one, SATA drives, which any board takes (it may have no M.2 slot). */
     private function storage(Build $build): Builder
     {
+        if ($build->board === null) {
+            return $this->partsWithoutBoard('storage', $build);
+        }
         if ($build->hasStorageList()) {
             return StorageDevice::query()->join('motherboard_storage_device as l',
                 fn ($join) => $join->on('l.storage_device_id', '=', 'storage_devices.id')->where('l.motherboard_id', $build->board->id));
@@ -232,12 +298,21 @@ class PartsCatalog
         }
     }
 
-    private function page(string $slot, Builder $query): LengthAwarePaginator
+    private function page(string $slot, Builder $query, Build $build): LengthAwarePaginator
     {
-        $linked = collect($query->getQuery()->joins)->isNotEmpty();
+        $tables = collect($query->getQuery()->joins)->pluck('table');
+        $linked = $tables->contains(fn ($table) => is_string($table) && str_ends_with($table, ' as l'));
+        if ($slot === 'board') {
+            foreach ($tables->filter(fn ($table) => str_contains($table, ' as listed_')) as $table) {
+                $list = Str::after($table, ' as ');
+                $query->addSelect("$list.motherboard_id as $list")->orderByRaw("$list.motherboard_id is null");
+            }
+        } elseif ($build->board === null && $slot !== 'cpu') {
+            $query->orderByDesc('boards_count');
+        }
         match ($slot) {
             'cpu' => $query->select('cpus.*', 'b.boards_count')->orderByDesc('b.boards_count')->orderBy('cpus.name'),
-            'board' => $query->select('motherboards.*')->when($linked, fn ($query) => $query->addSelect('l.bios', 'l.note'))
+            'board' => $query->addSelect('motherboards.*')->when($linked, fn ($query) => $query->addSelect('l.bios', 'l.note'))
                 ->orderByDesc('motherboards.chipset')->orderBy('motherboards.title'),
             'memory' => $query->select('memories.*')->when($linked, fn ($query) => $query->addSelect('l.run_speed', 'l.note'))
                 ->orderByRaw('cast(memories.speed as unsigned) desc')->orderBy('memories.vendor')->orderBy('memories.part_number'),

@@ -16,7 +16,8 @@
         <li><strong>Memory.</strong> You see the modules tested on your board, and first of all those tested with your series of processors.</li>
         <li><strong>Storage.</strong> You see the drives tested on your board.</li>
     </ol>
-    <p>You can also start with the motherboard. Then the builder offers the processors it takes.</p>
+    <p>You can start with any part you already have. If it is memory or a drive, the builder shows the motherboards it was tested on
+        and then the processors they take.</p>
 
     <h2>What the marks mean</h2>
     <div class="marks">

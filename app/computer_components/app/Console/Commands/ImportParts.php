@@ -25,6 +25,7 @@ class ImportParts extends Command
 
             return self::FAILURE;
         }
+        $this->call('app:count-boards');
         $this->info('Done.');
 
         return self::SUCCESS;

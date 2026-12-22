@@ -2,7 +2,12 @@
     $chosen = $build->ids()[$step] ?? null;
 @endphp
 @if ($parts->isEmpty())
-    <p class="lead-text nothing">Nothing matches{{ $filters ? ' these filters' : '' }}.
+    <p class="lead-text nothing">
+        @if (! $filters && ! $build->board && substr_count($build->partNames(), ' and '))
+            No motherboard was tested with the {{ $build->partNames() }} together. Take one of them out of the build or choose another.
+        @else
+            Nothing matches{{ $filters ? ' these filters' : '' }}.
+        @endif
         @if ($filters)
             <a href="{{ $link($kept) }}">Clear the filters</a>
         @endif
@@ -38,9 +43,9 @@
                     [$title, $cells] = match ($step) {
                         'cpu' => [$part->name, [$part->socket, $part->cores, $part->frequency, $part->tdp, $part->boards_count]],
                         'board' => [$part->title, [$part->socket, $part->chipset, $part->form_factor,
-                            trim($part->memory_type . ($part->memory_slots ? " × {$part->memory_slots}" : '')), $build->cpu ? ($bios ?? 'Any') : null]],
-                        'memory' => [$part->part_number, [$part->size, $part->type, $part->run_speed ?? $part->speed, $part->timing]],
-                        'storage' => [$part->model, [$part->type, $part->interface, $part->size]],
+                            trim($part->memory_type . ($part->memory_slots ? " × {$part->memory_slots}" : '')), $bios ?? 'Any']],
+                        'memory' => [$part->part_number, [$part->size, $part->type, $part->run_speed ?? $part->speed, $part->timing, $part->boards_count]],
+                        'storage' => [$part->model, [$part->type, $part->interface, $part->size, $part->boards_count]],
                     };
                     $maker = $step === 'board' ? $part->manufacturer->name : $part->vendor;
                 @endphp
@@ -61,13 +66,18 @@
                                 @if ($step === 'memory' && $build->isForOtherCpu($part->note))
                                     @include(theme_path('frontend', 'partials.builder.status'), ['status' => 'other-cpu', 'short' => true])
                                 @endif
+                                @if ($step === 'board' && $showAll)
+                                    @foreach (array_filter(['memory' => $build->memory, 'storage' => $build->storage]) as $slot => $own)
+                                        <span @class(['status', 'status-unlisted' => ! $part->{"listed_$slot"}])>{{ $part->{"listed_$slot"} ? 'Tested' : 'Not tested' }} with your {{ $slot === 'memory' ? 'memory' : 'drive' }}</span>
+                                    @endforeach
+                                @endif
                                 @if ($part->note)
                                     <span class="part-note">{{ $step === 'memory' ? 'Tested with ' . str_ireplace('Memory by ', '', $part->note) : $part->note }}</span>
                                 @endif
                             </span>
                         </div>
                     </th>
-                    @foreach (array_combine($columns, $cells) as $column => $cell)
+                    @foreach (array_combine($columns, array_slice($cells, 0, count($columns))) as $column => $cell)
                         <td data-label="{{ $column }}">{{ $cell }}</td>
                     @endforeach
                     <td class="part-action">

@@ -76,9 +76,40 @@ class BuilderTest extends TestCase
         $this->builder($build + ['step' => 'storage'])->assertSee('PLAIN-SATA')->assertDontSee('LISTED-M2');
     }
 
-    public function test_memory_needs_a_board_first(): void
+    public function test_a_build_can_start_with_memory_or_a_drive(): void
     {
-        $this->builder(['step' => 'memory'])->assertOk()->assertSee('choose the motherboard first');
+        $this->artisan('app:count-boards');
+        // only parts from the lists are offered, and the next step is a board for them
+        $this->builder(['step' => 'memory'])->assertOk()->assertSee('LISTED-D5')->assertDontSee('OTHER-D4')->assertSee('data-label="Boards">1<', false);
+        $this->builder(['step' => 'storage'])->assertOk()->assertSee('LISTED-M2')->assertDontSee('PLAIN-SATA');
+        foreach ([['memory' => $this->listedMemory->id], ['storage' => $this->listedDrive->id]] as $build) {
+            $this->builder($build)->assertSee('Choose a motherboard')->assertSee('B650 Listed')->assertDontSee('B550 Bare');
+            $this->builder($build + ['step' => 'cpu'])->assertSee('Ryzen 7 9800X3D')->assertDontSee('Ryzen 5 5600X');
+            $this->builder($build + ['cpu' => $this->am5->id])->assertSee('B650 Listed')->assertSee('F31');
+        }
+        $this->builder(['step' => 'memory', 'cpu' => $this->am5->id])->assertSee('LISTED-D5');
+        $this->builder(['step' => 'memory', 'cpu' => $this->am4->id])->assertSee('Nothing matches');
+        $this->builder(['step' => 'memory', 'storage' => $this->listedDrive->id])->assertSee('LISTED-D5');
+    }
+
+    public function test_boards_not_tested_with_the_memory_can_be_shown(): void
+    {
+        $this->artisan('app:count-boards');
+        $this->board('MSI', 'B850 Untested', 'AM5', 'DDR5');
+        $this->board('MSI', 'One slot', 'AM5', 'DDR5')->forceFill(['memory_slots' => 1])->save();
+        $build = ['memory' => $this->listedMemory->id];
+        $this->builder($build)->assertSee('Show also 1 board that')->assertDontSee('B850 Untested');
+        $this->builder($build + ['step' => 'board', 'all' => 1])->assertSeeInOrder(['B650 Listed', 'Tested with your memory', 'B850 Untested', 'Not tested with your memory'])
+            ->assertDontSee('B550 Bare')->assertDontSee('One slot');
+        // an untested board keeps its own processor list
+        $bare = $this->board('MSI', 'B850 With CPUs', 'AM5', 'DDR5');
+        $bare->cpus()->attach($this->am5);
+        $this->builder($build + ['board' => $bare->id])->assertSee('Choose a processor')->assertSee('Ryzen 7 9800X3D');
+        // parts that do not go together
+        $this->builder($build + ['cpu' => $this->am4->id])->assertSee('No motherboard was tested with the Ryzen 5 5600X and Vendor LISTED-D5 together');
+        // memory from an old link that no board lists
+        $this->builder(['memory' => $this->otherMemory->id])->assertSee('Nothing matches')->assertSee('Show also 1 board that');
+        $this->builder(['memory' => $this->otherMemory->id, 'step' => 'cpu'])->assertSee('Ryzen 5 5600X');
     }
 
     public function test_statuses(): void
@@ -202,12 +233,18 @@ class BuilderTest extends TestCase
 
     public function test_every_sorting_works_in_every_table(): void
     {
+        $this->artisan('app:count-boards');
+        foreach (['memory', 'storage'] as $step) {
+            $this->builder(['step' => $step, 'sort' => '-boards'])->assertOk()->assertSee('aria-sort', false);
+        }
         foreach (PartsCatalog::SORTS as $step => $sorts) {
             foreach (array_keys($sorts) as $name) {
                 foreach ([$this->withLists, $this->withoutLists] as $board) {
                     foreach ([$name, "-$name"] as $sort) {
-                        $this->builder(['step' => $step, 'cpu' => $this->am5->id, 'board' => $board->id, 'sort' => $sort])
-                            ->assertOk()->assertSee('aria-sort', false);
+                        $page = $this->builder(['step' => $step, 'cpu' => $this->am5->id, 'board' => $board->id, 'sort' => $sort])->assertOk();
+                        if ($name !== 'boards' || $step === 'cpu') { // the column is there only when the build starts with the part
+                            $page->assertSee('aria-sort', false);
+                        }
                     }
                 }
             }

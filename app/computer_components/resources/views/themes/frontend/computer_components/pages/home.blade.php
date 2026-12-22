@@ -34,6 +34,12 @@
                     @include(theme_path('frontend', 'partials.photo'), ['name' => 'start-cpu', 'width' => 272, 'height' => 152])
                     <span>Start with<br>CPU @include(theme_path('frontend', 'partials.arrow'))</span>
                 </a>
+                @foreach (['memory' => 'memory you have', 'storage' => 'a drive you have'] as $slot => $name)
+                    <a class="start start-small panel" href="{{ route('builder', ['step' => $slot]) }}">
+                        @include(theme_path('frontend', 'partials.builder.icon'))
+                        <span>Start with {{ $name }} @include(theme_path('frontend', 'partials.arrow'))</span>
+                    </a>
+                @endforeach
             </div>
         </section>
 

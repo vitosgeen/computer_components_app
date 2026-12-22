@@ -70,6 +70,7 @@ class ImportPartsTest extends TestCase
         $this->assertSame(['9600X', '9800X3D'], $board->cpus->pluck('model')->sort()->values()->all());
         $this->assertSame('F3', $board->cpus->firstWhere('model', '9800X3D')->pivot->bios);
         $this->assertSame('5600', $board->memories->first()->pivot->run_speed);
+        $this->assertEquals(1, $board->memories->first()->boards_count);
         $this->assertSame('S', Motherboard::firstWhere('title', 'B')->storageDevices->first()->model);
         $this->assertSame(['A', 'B'], Cpu::firstWhere('model', '9800X3D')->motherboards->pluck('title')->sort()->values()->all());
     }
