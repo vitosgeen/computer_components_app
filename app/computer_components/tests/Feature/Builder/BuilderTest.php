@@ -9,6 +9,7 @@ use App\Models\Motherboard;
 use App\Models\StorageDevice;
 use App\Services\Builder\Build;
 use App\Services\Builder\MakerBadge;
+use App\Services\Builder\PartsCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -173,6 +174,44 @@ class BuilderTest extends TestCase
         $this->board('ASUS', 'Z790 Other', 'LGA1700', 'DDR5');
         $this->builder(['step' => 'board', 'maker' => $this->withLists->manufacturer_id])
             ->assertSee($option('LGA1700'), false)->assertDontSee($option('AM4'), false);
+    }
+
+    public function test_tables_are_sorted_by_value(): void
+    {
+        foreach (['Slow' => ['900Mhz', '65W/45W', 4], 'Fast' => ['4.2GHz', '125W', 16], 'Middle' => ['2500Mhz', '45-65W', 8], 'Unknown' => [null, null, null]] as $name => [$frequency, $tdp, $cores]) {
+            $cpu = $this->cpu("Sorted $name", 'LGA1700');
+            $cpu->update(['frequency' => $frequency, 'tdp' => $tdp, 'cores' => $cores]);
+            $this->withLists->cpus()->attach($cpu);
+        }
+        $cpus = fn (string $sort) => $this->builder(['step' => 'cpu', 'socket' => 'LGA1700', 'sort' => $sort])->assertOk();
+        $cpus('-clock')->assertSeeInOrder(['Sorted Fast', 'Sorted Middle', 'Sorted Slow', 'Sorted Unknown'])->assertSee('aria-sort="descending"', false)
+            ->assertSee('socket=LGA1700', false);
+        $cpus('clock')->assertSeeInOrder(['Sorted Slow', 'Sorted Middle', 'Sorted Fast', 'Sorted Unknown']);
+        $cpus('power')->assertSeeInOrder(['Sorted Middle', 'Sorted Slow', 'Sorted Fast', 'Sorted Unknown']);
+        $cpus('-cores')->assertSeeInOrder(['Sorted Fast', 'Sorted Middle', 'Sorted Slow', 'Sorted Unknown']);
+        foreach (['id;drop', '--clock', '-'] as $wrong) {
+            $cpus($wrong)->assertDontSee('aria-sort', false);
+        }
+
+        foreach (['BIG' => '2TB', 'SMALL' => '960GB', 'TINY' => '128G'] as $name => $size) {
+            $this->drive("DRIVE-$name", 'SATA SSD', 'SATA 6G')->update(['size' => $size]);
+        }
+        $this->builder(['board' => $this->withoutLists->id, 'step' => 'storage', 'sort' => '-size'])
+            ->assertSeeInOrder(['DRIVE-BIG', 'DRIVE-SMALL', 'DRIVE-TINY', 'PLAIN-SATA']);
+    }
+
+    public function test_every_sorting_works_in_every_table(): void
+    {
+        foreach (PartsCatalog::SORTS as $step => $sorts) {
+            foreach (array_keys($sorts) as $name) {
+                foreach ([$this->withLists, $this->withoutLists] as $board) {
+                    foreach ([$name, "-$name"] as $sort) {
+                        $this->builder(['step' => $step, 'cpu' => $this->am5->id, 'board' => $board->id, 'sort' => $sort])
+                            ->assertOk()->assertSee('aria-sort', false);
+                    }
+                }
+            }
+        }
     }
 
     public function test_thumbnails(): void

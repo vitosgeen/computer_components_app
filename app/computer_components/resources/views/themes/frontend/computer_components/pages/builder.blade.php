@@ -6,6 +6,16 @@
     $names = ['cpu' => 'Processor', 'board' => 'Motherboard', 'memory' => 'Memory', 'storage' => 'Storage'];
     $headings = ['cpu' => 'Choose a processor', 'board' => 'Choose a motherboard', 'memory' => 'Choose memory',
         'storage' => 'Choose a drive', 'summary' => $build->isComplete() ? 'Your build is ready' : 'Your build so far'];
+    // columns of the parts table after the name: a name from PartsCatalog::SORTS => heading
+    $columns = [
+        'cpu' => ['socket' => 'Socket', 'cores' => 'Cores', 'clock' => 'Base clock', 'power' => 'Power', 'boards' => 'Boards'],
+        'board' => ['socket' => 'Socket', 'chipset' => 'Chipset', 'form' => 'Size', 'ram' => 'Memory', 'bios' => 'BIOS from'],
+        'memory' => ['size' => 'Size', 'type' => 'Type', 'speed' => 'Speed', 'timing' => 'Timings'],
+        'storage' => ['type' => 'Type', 'interface' => 'Interface', 'size' => 'Capacity'],
+    ][$step] ?? [];
+    $sort ??= '';
+    // what the links that change the table keep
+    $kept = ['step' => $step, 'all' => $showAll ? 1 : null, 'sort' => $sort ?: null];
 @endphp
 
 @section('title', $headings[$step] . ' | BuildYourPC')
@@ -57,9 +67,9 @@
             @elseif ($otherCpu)
                 <p>
                     @if ($showAll)
-                        <a href="{{ $link(['step' => 'memory'] + $filters) }}">Show only memory tested with processors like the {{ $build->cpu->name }}</a>
+                        <a href="{{ $link(['all' => null] + $kept + $filters) }}">Show only memory tested with processors like the {{ $build->cpu->name }}</a>
                     @else
-                        <a href="{{ $link(['step' => 'memory', 'all' => 1] + $filters) }}">Show also {{ number_format($otherCpu) }} tested only with other processors</a>
+                        <a href="{{ $link(['all' => 1] + $kept + $filters) }}">Show also {{ number_format($otherCpu) }} tested only with other processors</a>
                     @endif
                 </p>
             @endif

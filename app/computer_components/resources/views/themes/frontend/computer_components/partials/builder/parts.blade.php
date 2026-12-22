@@ -1,16 +1,10 @@
 @php
-    $columns = [
-        'cpu' => ['Socket', 'Cores', 'Base clock', 'Power', 'Boards'],
-        'board' => ['Socket', 'Chipset', 'Size', 'Memory', 'BIOS from'],
-        'memory' => ['Size', 'Type', 'Speed', 'Timings'],
-        'storage' => ['Type', 'Interface', 'Capacity'],
-    ][$step];
     $chosen = $build->ids()[$step] ?? null;
 @endphp
 @if ($parts->isEmpty())
     <p class="lead-text">Nothing matches{{ $filters ? ' these filters' : '' }}.
         @if ($filters)
-            <a href="{{ $link(['step' => $step, 'all' => $showAll ? 1 : null]) }}">Clear the filters</a>
+            <a href="{{ $link($kept) }}">Clear the filters</a>
         @endif
     </p>
 @else
@@ -18,9 +12,21 @@
     <table class="parts parts-{{ $step }}">
         <thead>
             <tr>
-                <th scope="col">{{ $names[$step] }}</th>
-                @foreach ($columns as $column)
-                    <th scope="col">{{ $column }}</th>
+                @foreach (['name' => $names[$step]] + $columns as $name => $column)
+                    @php
+                        [$first] = \App\Services\Builder\PartsCatalog::SORTS[$step][$name] ?? [null];
+                        $order = match ($sort) { $name => 'ascending', "-$name" => 'descending', default => null };
+                        // the first click sorts, the second turns the order round, the third brings the usual order back
+                        $turns = $first === 'desc' ? ["-$name", $name] : [$name, "-$name"];
+                        $next = match ($sort) { $turns[0] => $turns[1], $turns[1] => null, default => $turns[0] };
+                    @endphp
+                    <th scope="col" @if ($order) aria-sort="{{ $order }}" @endif>
+                        @if ($first)
+                            <a class="sort" href="{{ $link(['sort' => $next] + $kept + $filters) }}">{{ $column }}<svg viewBox="0 0 10 14" aria-hidden="true"><path class="up" d="M5 1l4 5H1z"/><path class="down" d="M5 13l4-5H1z"/></svg></a>
+                        @else
+                            {{ $column }}
+                        @endif
+                    </th>
                 @endforeach
                 <th scope="col"><span class="visually-hidden">Choose</span></th>
             </tr>
@@ -61,8 +67,8 @@
                             </span>
                         </div>
                     </th>
-                    @foreach ($cells as $i => $cell)
-                        <td data-label="{{ $columns[$i] }}">{{ $cell }}</td>
+                    @foreach (array_combine($columns, $cells) as $column => $cell)
+                        <td data-label="{{ $column }}">{{ $cell }}</td>
                     @endforeach
                     <td class="part-action">
                         @if ($part->id === $chosen)

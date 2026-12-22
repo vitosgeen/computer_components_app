@@ -29,8 +29,20 @@
             </label>
         @endif
     @endforeach
+    {{-- shown on phones, where the table has no headings to click; elsewhere it only keeps the order --}}
+    <label class="filter filter-sort">
+        <span>Sort by</span>
+        <select class="form-select" name="sort" onchange="this.form.submit()">
+            <option value="">Default</option>
+            @foreach (array_intersect_key(['name' => $names[$step]] + $columns, \App\Services\Builder\PartsCatalog::SORTS[$step]) as $name => $label)
+                @php($numeric = in_array($name, ['cores', 'clock', 'power', 'boards', 'size', 'speed', 'timing'], true))
+                <option value="{{ $name }}" @selected($sort === $name)>{{ $label }}: {{ $numeric ? 'low to high' : 'A to Z' }}</option>
+                <option value="-{{ $name }}" @selected($sort === "-$name")>{{ $label }}: {{ $numeric ? 'high to low' : 'Z to A' }}</option>
+            @endforeach
+        </select>
+    </label>
     <button class="btn btn-primary" type="submit">Search</button>
     @if ($filters)
-        <a class="btn btn-link" href="{{ $link(['step' => $step, 'all' => $showAll ? 1 : null]) }}">Clear</a>
+        <a class="btn btn-link" href="{{ $link($kept) }}">Clear</a>
     @endif
 </form>

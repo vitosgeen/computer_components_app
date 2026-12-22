@@ -36,6 +36,6 @@ class BuilderController extends Controller
             'needsBoard' => $needsBoard,
             // a link to the builder with this build and some changes; null takes a part or a value away
             'link' => fn (array $changes) => route('builder', array_filter([...$build->ids(), ...$changes], fn ($value) => $value !== null)),
-        ], $step === 'summary' || $needsBoard ? [] : $catalog->forSlot($step, $build, $filters, $showAll)));
+        ], $step === 'summary' || $needsBoard ? [] : $catalog->forSlot($step, $build, $filters, $showAll, $input['sort'] ?? '')));
     }
 }

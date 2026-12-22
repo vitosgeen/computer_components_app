@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * The parts offered for a slot of a build: those that go with what is already chosen.
  * forSlot() gives ['parts' => a page of them, 'options' => values to filter by, by filter name,
- * 'filters' => the filters that were applied, 'otherCpu' => how many modules of the board's list were tested only with other processors, 'allOtherCpu' => whether all were].
+ * 'filters' and 'sort' => those that were applied,
+ * 'otherCpu' => how many modules of the board's list were tested only with other processors, 'allOtherCpu' => whether all were].
  */
 class PartsCatalog
 {
@@ -36,8 +37,48 @@ class PartsCatalog
         'storage' => ['storage_devices.vendor', 'storage_devices.model'],
     ];
 
-    /** @param  array<string, string>  $filters */
-    public function forSlot(string $slot, Build $build, array $filters, bool $showAll = false): array
+    /**
+     * What the tables can be sorted by: name in the URL => [the first direction, SQL expressions].
+     * Numbers are written with units ("3.7GHz", "2500Mhz", "45-65W"): adding 0 takes the number at the start,
+     * and gives 0 for a text without one, which then counts as no value.
+     * The BIOS version is left out: each manufacturer numbers them its own way.
+     */
+    public const SORTS = [
+        'cpu' => [
+            'name' => ['asc', ['cpus.name']],
+            'socket' => ['asc', ['cpus.socket']],
+            'cores' => ['desc', ['cpus.cores']],
+            'clock' => ['desc', ["nullif(cpus.frequency + 0, 0) / case when cpus.frequency like '%mhz%' then 1000.0 else 1 end"]],
+            'power' => ['asc', ['nullif(cpus.tdp + 0, 0)']],
+            'boards' => ['desc', ['b.boards_count']],
+        ],
+        'board' => [
+            'name' => ['asc', ['(select m.name from manufacturers m where m.id = motherboards.manufacturer_id)', 'motherboards.title']],
+            'socket' => ['asc', ['motherboards.socket']],
+            'chipset' => ['asc', ['motherboards.chipset']],
+            'form' => ['asc', ['motherboards.form_factor']],
+            'ram' => ['desc', ['motherboards.memory_type', 'motherboards.memory_slots']],
+        ],
+        'memory' => [
+            'name' => ['asc', ['memories.vendor', 'memories.part_number']],
+            'size' => ['desc', ['memories.total_gb', 'memories.modules']],
+            'type' => ['desc', ['memories.type']],
+            'speed' => ['desc', ['nullif(memories.speed + 0, 0)']], // or the speed tested on the board, see sort()
+            'timing' => ['asc', ["nullif(replace(replace(upper(memories.timing), 'C', ''), 'L', '') + 0, 0)", 'memories.timing']],
+        ],
+        'storage' => [
+            'name' => ['asc', ['storage_devices.vendor', 'storage_devices.model']],
+            'type' => ['asc', ['storage_devices.type']],
+            'interface' => ['asc', ["nullif(storage_devices.interface, 'N/A')"]],
+            'size' => ['desc', ["nullif(storage_devices.size + 0, 0) * case when storage_devices.size like '%T%' then 1000 else 1 end"]],
+        ],
+    ];
+
+    /**
+     * @param  array<string, string>  $filters
+     * @param  string  $sort  a name from SORTS, with a minus for the descending order
+     */
+    public function forSlot(string $slot, Build $build, array $filters, bool $showAll = false, string $sort = ''): array
     {
         $query = match ($slot) {
             'cpu' => $this->cpus($build),
@@ -63,7 +104,12 @@ class PartsCatalog
         }
         $this->search($query, self::SEARCH[$slot], $filters['q'] ?? '');
 
-        return ['parts' => $this->page($slot, $query), 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
+        if (! isset(self::SORTS[$slot][preg_replace('/^-/', '', $sort)])) {
+            $sort = '';
+        }
+        $this->sort($query, $slot, $sort);
+
+        return ['parts' => $this->page($slot, $query), 'sort' => $sort, 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
     }
 
     /**
@@ -170,6 +216,19 @@ class PartsCatalog
                     $query->orWhereRaw("$column like ? escape '!'", [$like]);
                 }
             });
+        }
+    }
+
+    /** Parts without the value go last in both directions; equal ones keep the usual order, see page(). */
+    private function sort(Builder $query, string $slot, string $sort): void
+    {
+        $name = ltrim($sort, '-');
+        $expressions = self::SORTS[$slot][$name][1] ?? [];
+        if ($slot === 'memory' && $name === 'speed' && $query->getQuery()->joins) {
+            $expressions = ['coalesce(nullif(l.run_speed + 0, 0), nullif(memories.speed + 0, 0))'];
+        }
+        foreach ($expressions as $expression) {
+            $query->orderByRaw("$expression is null")->orderByRaw($expression.($sort === $name ? ' asc' : ' desc'));
         }
     }
 
