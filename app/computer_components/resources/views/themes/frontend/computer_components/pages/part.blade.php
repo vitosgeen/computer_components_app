@@ -68,15 +68,13 @@
                 <p class="lead-text">These are the manufacturer's limits. Some of them may hold only without the drive cage: check the manufacturer's page.</p>
             @endif
             <p class="part-actions">
-                @if (! $buildable)
-                    {{-- the builder has no step for it yet --}}
-                @elseif ($inBuild)
+                @if ($inBuild)
                     <a class="btn btn-primary" href="{{ route('builder', $ids) }}">Back to your build</a>
                 @else
-                    <a class="btn btn-primary" href="{{ route('builder', $kept + [$slot => $part->id]) }}">{{ isset($ids[$slot]) ? 'Put it in your build instead' : ($ids ? 'Add to your build' : 'Start a build with it') }}</a>
+                    <a class="btn btn-primary" href="{{ route('builder', $kept + [$slot => $part->id] + array_filter(['step' => $build->optionalAfter($slot)])) }}">{{ isset($ids[$slot]) ? 'Put it in your build instead' : ($ids ? 'Add to your build' : 'Start a build with it') }}</a>
                 @endif
                 @if ($part->link)
-                    <a @class(['btn btn-primary' => ! $buildable]) href="{{ $part->link }}" rel="noopener noreferrer" target="_blank">Manufacturer's page</a>
+                    <a href="{{ $part->link }}" rel="noopener noreferrer" target="_blank">Manufacturer's page</a>
                 @endif
             </p>
         </div>

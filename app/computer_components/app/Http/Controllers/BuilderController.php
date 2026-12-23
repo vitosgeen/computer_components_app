@@ -20,7 +20,7 @@ class BuilderController extends Controller
             $step = $build->nextSlot() ?? 'summary';
         }
         $filters = array_filter(
-            array_intersect_key($input, ['q' => 1] + ($step === 'memory' || ($step === 'board' && ($build->memory || $build->storage)) ? ['all' => 1] : []) + (PartsCatalog::FILTERS[$step] ?? [])), fn ($value) => $value !== '');
+            array_intersect_key($input, ['q' => 1] + (in_array($step, ['memory', ...Build::OPTIONAL], true) || ($step === 'board' && ($build->memory || $build->storage)) ? ['all' => 1] : []) + (PartsCatalog::FILTERS[$step] ?? [])), fn ($value) => $value !== '');
 
         $showAll = ($filters['all'] ?? '') === '1'; // parts that are not on the lists for the rest of the build too
         unset($filters['all']);
@@ -30,7 +30,7 @@ class BuilderController extends Controller
             'step' => $step,
             'filters' => $filters,
             'showAll' => $showAll,
-            'names' => array_intersect_key(PartsCatalog::NAMES, array_flip(Build::SLOTS)),
+            'names' => PartsCatalog::NAMES,
             'columns' => PartsCatalog::columns($step, $build),
             // a link to the builder with this build and some changes; null takes a part or a value away
             'link' => fn (array $changes) => route('builder', array_filter([...$build->ids(), ...$changes], fn ($value) => $value !== null)),

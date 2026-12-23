@@ -2,9 +2,14 @@
 
 @php
     use App\Services\Builder\Build;
+    use App\Services\Builder\Fit;
 
     $headings = ['cpu' => 'Choose a processor', 'board' => 'Choose a motherboard', 'memory' => 'Choose memory',
-        'storage' => 'Choose a drive', 'summary' => $build->isComplete() ? 'Your build is ready' : 'Your build so far'];
+        'storage' => 'Choose a drive', 'gpu' => 'Choose a graphics card', 'psu' => 'Choose a power supply', 'case' => 'Choose a case',
+        'summary' => $build->hasMismatch() ? 'Some parts do not go together' : ($build->isComplete() ? 'Your build is ready' : 'Your build so far')];
+    // the chosen parts that limit the choice of an optional one
+    $limits = collect(Fit::LIMITS[$step] ?? [])->map(fn (string $slot) => $build->title($slot))->filter()->join(', ', ' and ');
+    $plural = ['gpu' => 'graphics cards', 'psu' => 'power supplies', 'case' => 'cases'][$step] ?? '';
     $sort ??= '';
     // what the links that change the table keep
     $kept = ['step' => $step, 'all' => $showAll ? 1 : null, 'sort' => $sort ?: null];
@@ -44,6 +49,15 @@
                 @elseif ($step === 'board')
                     {{ $build->partNames() ? ($showAll ? 'Motherboards that may take the ' : 'Motherboards whose manufacturer lists the ') . $build->partNames() . '.'
                         : 'Or start with the processor, memory or drive you have to see only the boards that take it.' }}
+                    {{ $build->case ? 'Boards too large for the ' . $build->title('case') . ' are left out.' : '' }}
+                @elseif ($limits)
+                    {{ $showAll ? 'All ' . $plural . ', also those that do not go' : ucfirst($plural) . ' that go' }} with the {{ $limits }}.
+                @elseif ($step === 'gpu')
+                    Optional: many processors have graphics of their own.
+                @elseif ($step === 'psu')
+                    <a href="{{ $link(['step' => 'gpu']) }}">Choose a graphics card</a> first to see which of them are strong enough for it.
+                @elseif ($step === 'case')
+                    Choose the other parts first to see only the cases that take them.
                 @elseif (! $build->board)
                     {{ $step === 'memory' ? 'Modules' : 'Drives' }} tested by motherboard manufacturers{{ ($others = $build->partNames($step)) ? " on the boards that list the $others" : '' }}.
                     Next you will see only the boards they were tested on.
@@ -54,6 +68,18 @@
                     Drives {{ $build->board->manufacturer->name }} tested on the {{ $build->board->title }}. Others may work too.
                 @endif
             </p>
+            @if ($plural && $build->$step === null)
+                <p><a href="{{ $link(['step' => $build->optionalAfter($step)]) }}">Continue without a {{ strtolower($names[$step]) }}</a></p>
+            @endif
+            @if ($misfits)
+                <p>
+                    @if ($showAll)
+                        <a href="{{ $link(['all' => null] + $kept + $filters) }}">Show only {{ $plural }} that fit</a>
+                    @else
+                        <a href="{{ $link(['all' => 1] + $kept + $filters) }}">Show also {{ number_format($misfits) }} that {{ $misfits === 1 ? 'does' : 'do' }} not fit or {{ $misfits === 1 ? 'is' : 'are' }} not confirmed</a>
+                    @endif
+                </p>
+            @endif
             @if ($otherBoards)
                 @php($own = $build->memory && $build->storage ? 'both parts' : ($build->memory ? 'this memory' : 'this drive'))
                 <p>

@@ -67,7 +67,7 @@ class GraphicsCardPagesTest extends TestCase
         $this->get(PartPage::url($card))->assertOk()->assertSee('<h1>MSI GeForce RTX 5070 TRIO 1</h1>', false)
             ->assertSee('MSI GeForce RTX 5070 TRIO 1: size and power | BuildYourPC')
             ->assertSeeInOrder(['12 GB GDDR7', '301 mm', '1 × 16-pin', '650 W', 'Other GeForce RTX 5070 cards', 'TRIO 2', 'TRIO 3'])
-            ->assertSee($card->link)->assertDontSee('Start a build with it');
+            ->assertSee($card->link)->assertSee('Start a build with it');
         $this->get("/graphics-cards/$card->id")->assertStatus(301)->assertRedirect(PartPage::url($card));
         $this->get(PartPage::url(GraphicsCard::firstWhere('brand', 'AMD')))->assertOk()->assertSee('Not stated')->assertDontSee('Other Radeon');
         $this->get('/graphics-cards/'.GraphicsCard::firstWhere('name', 'No specs')->id)->assertNotFound();
@@ -95,8 +95,8 @@ class GraphicsCardPagesTest extends TestCase
     {
         $this->get('/sitemap.xml')->assertOk()->assertSee(PartPage::url(GraphicsCard::first()))->assertSee(url('/graphics-cards/geforce-rtx-5070'))
             ->assertDontSee('hidden-card')->assertDontSee('no-specs');
-        $this->get('/builder')->assertOk()->assertSee('href="'.url('/graphics-cards').'"', false)->assertDontSee('step=gpu', false);
-        $this->get('/builder?step=gpu')->assertOk()->assertSee('Choose a processor');
+        $this->get('/builder')->assertOk()->assertSee('href="'.url('/graphics-cards').'"', false);
+        $this->get('/builder?step=gpu')->assertOk()->assertSee('Choose a graphics card')->assertSee('TRIO 1');
     }
 
     private function card(string $maker, string $name, array $more = []): void

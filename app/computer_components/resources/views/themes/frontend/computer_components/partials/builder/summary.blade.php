@@ -3,6 +3,9 @@
     'board' => $build->board ? [$build->board->socket, $build->board->chipset, $build->board->form_factor, $build->board->memory_type] : [],
     'memory' => $build->memory ? [$build->memory->part_number, $build->memory->type, $build->memory->speed] : [],
     'storage' => $build->storage ? [$build->storage->type, $build->storage->interface, $build->storage->size] : [],
+    'gpu' => $build->gpu ? [$build->gpu->gpu, $build->gpu->memory_gb ? (float) $build->gpu->memory_gb . ' GB' : null] : [],
+    'psu' => $build->psu ? [$build->psu->watts . ' W', $build->psu->efficiency ? '80 PLUS ' . $build->psu->efficiency : null, $build->psu->form_factor] : [],
+    'case' => $build->case ? [$build->case->case_type] : [],
 ])
 <p class="lead-text">The address of this page holds the whole build. Copy it to save or share the build.</p>
 <dl class="summary">
@@ -19,13 +22,19 @@
                     <a class="part-title" href="{{ \App\Services\Builder\PartPage::url($build->$slot, $build->ids()) }}">{{ $build->title($slot) }}</a>
                     <span class="summary-details">{{ implode(', ', array_filter($details[$slot])) }}</span>
                     @if ($status = $build->status($slot))
-                        <span>@include(theme_path('frontend', 'partials.builder.status'), ['short' => false])</span>
+                        <span>@include(theme_path('frontend', 'partials.builder.status'), ['short' => false, 'checks' => \App\Services\Builder\Fit::checks($build, $slot)])</span>
                     @endif
-                    @if ($slot === 'board' && $build->board->link)
-                        <a href="{{ $build->board->link }}" rel="noopener noreferrer" target="_blank">Manufacturer's page</a>
+                    @if ($slot === 'case' && $status && ! $build->case->isOpen())
+                        <span class="status-note">Some limits of a case may hold only without its drive cage.</span>
+                    @endif
+                    @if ($build->$slot->link)
+                        <a href="{{ $build->$slot->link }}" rel="noopener noreferrer" target="_blank">Manufacturer's page</a>
                     @endif
                 @else
                     <a href="{{ $link(['step' => $slot]) }}">Choose {{ $slot === 'storage' ? 'a drive' : ($slot === 'memory' ? 'memory' : 'a ' . strtolower($name)) }}</a>
+                    @if (in_array($slot, \App\Services\Builder\Build::OPTIONAL, true))
+                        <span class="summary-details">Optional</span>
+                    @endif
                 @endif
             </dd>
         </div>

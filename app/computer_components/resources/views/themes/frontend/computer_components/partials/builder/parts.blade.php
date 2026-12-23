@@ -4,7 +4,7 @@
 @if ($parts->isEmpty())
     <p class="lead-text nothing">
         @if (! $filters && ! $build->board && substr_count($build->partNames(), ' and '))
-            No motherboard was tested with the {{ $build->partNames() }} together. Take one of them out of the build or choose another.
+            No motherboard {{ $build->case ? 'for your case ' : '' }}was tested with the {{ $build->partNames() }} together. Take one of them out of the build or choose another.
         @else
             Nothing matches{{ $filters ? ' these filters' : '' }}.
         @endif
@@ -64,6 +64,15 @@
                                 @if ($step === 'memory' && $build->isForOtherCpu($part->note))
                                     @include(theme_path('frontend', 'partials.builder.status'), ['status' => 'other-cpu', 'short' => true])
                                 @endif
+                                @php($checks = \App\Services\Builder\Fit::checks($build->with($step, $part), $step))
+                                @if (array_diff(array_column($checks, 'state'), ['fits']))
+                                    @include(theme_path('frontend', 'partials.builder.status'), ['short' => true, 'status' => \App\Services\Builder\Fit::status($build->with($step, $part), $step)])
+                                    @foreach ($checks as $check)
+                                        @if ($check['state'] !== 'fits')
+                                            <span class="part-note">{{ $check['text'] }}</span>
+                                        @endif
+                                    @endforeach
+                                @endif
                                 @if ($step === 'board' && $showAll)
                                     @foreach (array_filter(['memory' => $build->memory, 'storage' => $build->storage]) as $slot => $own)
                                         <span @class(['status', 'status-unlisted' => ! $part->{"listed_$slot"}])>{{ $part->{"listed_$slot"} ? 'Tested' : 'Not tested' }} with your {{ $slot === 'memory' ? 'memory' : 'drive' }}</span>
@@ -83,7 +92,7 @@
                             @if ($part->id === $chosen)
                                 <span class="chosen">Chosen</span>
                             @else
-                                <a class="btn btn-outline-primary" href="{{ $link([$step => $part->id]) }}" aria-label="Choose {{ $title }}">Choose</a>
+                                <a class="btn btn-outline-primary" href="{{ $link([$step => $part->id, 'step' => $build->optionalAfter($step)]) }}" aria-label="Choose {{ $title }}">Choose</a>
                             @endif
                         </td>
                     @endunless

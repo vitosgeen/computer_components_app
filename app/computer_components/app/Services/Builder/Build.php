@@ -3,12 +3,16 @@
 namespace App\Services\Builder;
 
 use App\Models\Cpu;
+use App\Models\GraphicsCard;
 use App\Models\Memory;
 use App\Models\Motherboard;
+use App\Models\PcCase;
+use App\Models\PowerSupply;
 use App\Models\StorageDevice;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-/** The parts chosen so far and how each of them goes with the chosen motherboard. */
+/** The parts chosen so far and how they go together: by the lists of the chosen motherboard and, for the optional ones, by Fit. */
 class Build
 {
     /** The manufacturer lists the part for this board. */
@@ -23,10 +27,16 @@ class Build
     /** The manufacturer's site has no such list for this board. */
     public const NO_LIST = 'no-list';
 
-    /** The part does not fit the board: another socket or memory type. */
+    /** The part does not fit: another socket or memory type, or see Fit. */
     public const MISMATCH = 'mismatch';
 
-    public const SLOTS = ['cpu', 'board', 'memory', 'storage'];
+    /** Without these a build is not complete. */
+    public const REQUIRED = ['cpu', 'board', 'memory', 'storage'];
+
+    /** In the order they are offered after the required ones. */
+    public const OPTIONAL = ['gpu', 'psu', 'case'];
+
+    public const SLOTS = [...self::REQUIRED, ...self::OPTIONAL];
 
     private array $hasList = [];
 
@@ -37,6 +47,9 @@ class Build
         public readonly ?Motherboard $board = null,
         public readonly ?Memory $memory = null,
         public readonly ?StorageDevice $storage = null,
+        public readonly ?GraphicsCard $gpu = null,
+        public readonly ?PowerSupply $psu = null,
+        public readonly ?PcCase $case = null,
     ) {}
 
     /** @param  array<string, int>  $ids  by slot; ids that do not exist leave the slot empty */
@@ -47,7 +60,16 @@ class Build
             empty($ids['board']) ? null : Motherboard::pickable()->with('manufacturer')->find($ids['board']),
             empty($ids['memory']) ? null : Memory::find($ids['memory']),
             empty($ids['storage']) ? null : StorageDevice::find($ids['storage']),
+            empty($ids['gpu']) ? null : GraphicsCard::pickable()->with('manufacturer')->find($ids['gpu']),
+            empty($ids['psu']) ? null : PowerSupply::pickable()->with('manufacturer')->find($ids['psu']),
+            empty($ids['case']) ? null : PcCase::pickable()->with('manufacturer')->find($ids['case']),
         );
+    }
+
+    /** This build with another part in the slot. */
+    public function with(string $slot, Model $part): self
+    {
+        return new self(...[...array_combine(self::SLOTS, array_map(fn (string $name) => $this->$name, self::SLOTS)), $slot => $part]);
     }
 
     /** @return array<string, int> */
@@ -64,6 +86,7 @@ class Build
             'board' => $this->board->manufacturer->name.' '.$this->board->title,
             'memory' => $this->memory->vendor.' '.$this->memory->size,
             'storage' => $this->storage->vendor.' '.$this->storage->model,
+            default => PartPage::name($this->$slot),
         };
     }
 
@@ -72,20 +95,26 @@ class Build
     {
         return match ($slot) {
             'cpu' => $this->cpu?->brand,
-            'board' => $this->board?->manufacturer->name,
-            default => $this->$slot?->vendor,
+            'memory', 'storage' => $this->$slot?->vendor,
+            default => $this->$slot?->manufacturer->name,
         };
     }
 
     public function isComplete(): bool
     {
-        return count($this->ids()) === count(self::SLOTS);
+        return array_diff(self::REQUIRED, array_keys($this->ids())) === [];
     }
 
-    /** Whether no other slot is filled: the build starts with this one. */
+    /** Whether some parts do not go together. */
+    public function hasMismatch(): bool
+    {
+        return in_array(self::MISMATCH, array_map($this->status(...), self::SLOTS), true);
+    }
+
+    /** Whether no other part with a list is chosen: the build starts with this one. */
     public function startsWith(string $slot): bool
     {
-        return array_diff_key($this->ids(), [$slot => true]) === [];
+        return array_diff(array_keys($this->ids()), self::OPTIONAL, [$slot]) === [];
     }
 
     /** Whether some board lists the part; an old link may have memory or a drive that none does. */
@@ -109,19 +138,33 @@ class Build
         return implode(' and ', $names);
     }
 
-    /** The slot to fill next, or null when the build is complete. Memory or a drive is followed by a board for it. */
+    /** The slot to fill next, or null when the build is complete, even without the optional parts. Memory or a drive is followed by a board for it. */
     public function nextSlot(): ?string
     {
         if ($this->board === null && ($this->memory || $this->storage)) {
             return 'board';
         }
-        foreach (self::SLOTS as $slot) {
+        foreach (self::REQUIRED as $slot) {
             if ($this->$slot === null) {
                 return $slot;
             }
         }
 
         return null;
+    }
+
+    /**
+     * The optional slot to offer after this empty one is filled or skipped.
+     * Null if nothing is left to offer, a part is being replaced or a required one is still missing: nextSlot() decides then.
+     */
+    public function optionalAfter(string $slot): ?string
+    {
+        if ($this->$slot !== null || array_diff(self::REQUIRED, array_keys($this->ids()), [$slot])) {
+            return null;
+        }
+        $rest = array_slice(self::SLOTS, max(array_search($slot, self::SLOTS, true) + 1, count(self::REQUIRED)));
+
+        return collect($rest)->first(fn (string $next) => $this->$next === null);
     }
 
     /** @return list<string> memory types the board takes; empty if unknown */
@@ -145,9 +188,12 @@ class Build
         return $this->hasList('motherboard_storage_device');
     }
 
-    /** How the part in the slot goes with the board; null while one of them is not chosen. */
+    /** How the part in the slot goes with the board or, for an optional one, with all it touches; null while there is nothing to compare. */
     public function status(string $slot): ?string
     {
+        if (in_array($slot, self::OPTIONAL, true)) {
+            return Fit::status($this, $slot);
+        }
         if ($this->board === null || $slot === 'board' || $this->$slot === null) {
             return null;
         }

@@ -11,6 +11,8 @@ use App\Models\PowerSupply;
 use App\Models\StorageDevice;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as Models;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,7 +22,8 @@ use Illuminate\Support\Str;
  * forSlot() gives ['parts' => a page of them, 'options' => values to filter by, by filter name,
  * 'filters' and 'sort' => those that were applied,
  * 'otherCpu' => how many modules of the board's list were tested only with other processors, 'allOtherCpu' => whether all were,
- * 'otherBoards' => how many boards may take the chosen memory and drive, but do not list them].
+ * 'otherBoards' => how many boards may take the chosen memory and drive, but do not list them,
+ * 'misfits' => how many graphics cards, power supplies or cases do not go with the build or are not confirmed].
  */
 class PartsCatalog
 {
@@ -36,7 +39,7 @@ class PartsCatalog
             'form' => 'motherboards.form_factor', 'ram' => 'motherboards.memory_type'],
         'memory' => ['type' => 'memories.type', 'vendor' => 'memories.vendor', 'capacity' => 'memories.total_gb', 'modules' => 'memories.modules'],
         'storage' => ['vendor' => 'storage_devices.vendor', 'type' => 'storage_devices.type'],
-        'gpu' => ['brand' => 'graphics_cards.brand', 'gpu' => 'graphics_cards.gpu', 'maker' => 'graphics_cards.manufacturer_id',
+        'gpu' => ['brand' => 'graphics_cards.brand', 'chip' => 'graphics_cards.gpu', 'maker' => 'graphics_cards.manufacturer_id',
             'vram' => 'graphics_cards.memory_gb'],
         'psu' => ['watts' => 'power_supplies.watts', 'efficiency' => 'power_supplies.efficiency', 'maker' => 'power_supplies.manufacturer_id',
             'format' => 'power_supplies.form_factor'],
@@ -136,6 +139,7 @@ class PartsCatalog
         [$otherCpu, $allOtherCpu] = $slot === 'memory' ? $this->setAsideOtherCpu($query, $build, $showAll) : [0, false];
         $otherBoards = $slot === 'board' && ($build->memory || $build->storage)
             ? $this->boards($build, true)->count() - $this->boards($build, false)->count() : 0;
+        $misfits = $this->setAsideMisfits($query, $slot, $build, $showAll);
         $options = [];
         foreach (self::FILTERS[$slot] as $name => $column) {
             $options[$name] = $this->options($query, $name, $column);
@@ -158,7 +162,7 @@ class PartsCatalog
         }
         $this->sort($query, $slot, $sort);
 
-        return ['parts' => $this->page($slot, $query, $build, $page), 'otherBoards' => $otherBoards, 'sort' => $sort, 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
+        return ['parts' => $this->page($slot, $query, $build, $page), 'otherBoards' => $otherBoards, 'misfits' => $misfits, 'sort' => $sort, 'options' => $options, 'filters' => $filters, 'otherCpu' => $otherCpu, 'allOtherCpu' => $allOtherCpu];
     }
 
     /** The parts that go with the build; for an empty one, all that some board lists, and all boards. */
@@ -211,6 +215,26 @@ class PartsCatalog
     }
 
     /**
+     * Leaves out the graphics cards, power supplies or cases that do not go with the build, unless all are asked for.
+     * If none is sure to fit, because a chosen part does not state its size, those that may fit are left.
+     *
+     * @return int how many are left out, or would be
+     */
+    private function setAsideMisfits(Builder $query, string $slot, Build $build, bool $all): int
+    {
+        if (! array_intersect(Fit::LIMITS[$slot] ?? [], array_keys($build->ids()))) {
+            return 0;
+        }
+        $byStatus = $query->clone()->setEagerLoads([])->get()->groupBy(fn (Model $part) => Fit::status($build->with($slot, $part), $slot));
+        $fit = $byStatus[Fit::FITS] ?? $byStatus[Fit::UNKNOWN] ?? new Models;
+        if (! $all) {
+            $query->whereIntegerInRaw($query->getModel()->getQualifiedKeyName(), $fit->modelKeys());
+        }
+
+        return $byStatus->flatten(1)->count() - $fit->count();
+    }
+
+    /**
      * For a board without a processor list: the processors listed for other boards with its socket and chipset.
      * The socket alone is not enough: LGA1151 boards take either the 6th and 7th or the 8th and 9th generation.
      */
@@ -256,7 +280,7 @@ class PartsCatalog
 
     /**
      * The boards that list the chosen processor, memory and drive. With $showAll memory and drives need not be listed,
-     * but memory has to be of the board's type and have a slot for each module.
+     * but memory has to be of the board's type and have a slot for each module. Boards too large for the chosen case are never offered.
      */
     private function boards(Build $build, bool $showAll): Builder
     {
@@ -274,6 +298,11 @@ class PartsCatalog
                 ->where('motherboards.memory_type', 'like', "%$type%")
                 ->where(fn ($query) => $query->whereNull('motherboards.memory_slots')
                     ->orWhere('motherboards.memory_slots', '>=', $build->memory->modules ?? 1)))));
+        }
+        if ($build->case) {
+            $large = Motherboard::whereNotNull('form_factor')->distinct()->pluck('form_factor')
+                ->filter(fn (string $size) => Fit::boardSize($size, $build->case) === Build::MISMATCH);
+            $query->where(fn (Builder $query) => $query->whereNull('motherboards.form_factor')->orWhereNotIn('motherboards.form_factor', $large));
         }
 
         return $query;
@@ -398,7 +427,8 @@ class PartsCatalog
             // the newest and the strongest first
             'gpu' => $query->select('graphics_cards.*')->orderByDesc('graphics_cards.bus')->orderByDesc('graphics_cards.memory_gb')
                 ->orderByDesc('graphics_cards.psu_w')->orderBy('graphics_cards.name'),
-            'psu' => $query->select('power_supplies.*')->orderByDesc('power_supplies.watts')->orderBy('power_supplies.name'),
+            // enough for the chosen card comes first, not the strongest of all
+            'psu' => $query->select('power_supplies.*')->orderBy('power_supplies.watts', $build->gpu ? 'asc' : 'desc')->orderBy('power_supplies.name'),
             // the roomiest first
             'case' => $query->select('pc_cases.*')->orderByDesc('pc_cases.max_radiator_mm')->orderByDesc('pc_cases.max_gpu_mm')->orderBy('pc_cases.name'),
         };

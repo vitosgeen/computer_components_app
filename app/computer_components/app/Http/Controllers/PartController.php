@@ -20,7 +20,7 @@ class PartController extends Controller
     private const ROWS = 10;
 
     /** Kinds that are not on motherboards' lists => the value that parts like each other share: filter => column. */
-    private const ALIKE = ['gpu' => ['gpu' => 'gpu'], 'psu' => ['watts' => 'watts'], 'case' => ['maker' => 'manufacturer_id']];
+    private const ALIKE = ['gpu' => ['chip' => 'gpu'], 'psu' => ['watts' => 'watts'], 'case' => ['maker' => 'manufacturer_id']];
 
     /** All parts of a kind, or a section of them such as /motherboards/am5. */
     public function index(Request $request, PartsCatalog $catalog, PartSections $sections, string $kind, ?string $section = null): View|RedirectResponse
@@ -85,8 +85,7 @@ class PartController extends Controller
             default => $catalog->query($slot, new Build),
         };
         $part = $part->findOrFail((int) $slug);
-        $buildable = in_array($slot, Build::SLOTS, true);
-        $build = $buildable ? Build::fromIds(array_map('intval', array_filter($request->only(Build::SLOTS), 'is_scalar'))) : new Build;
+        $build = Build::fromIds(array_map('intval', array_filter($request->only(Build::SLOTS), 'is_scalar')));
         if ($slug !== PartPage::slug($part)) {
             return redirect()->to(PartPage::url($part, $build->ids()), 301);
         }
@@ -99,7 +98,6 @@ class PartController extends Controller
                 $slot === 'memory' => ['type' => $part->type],
                 default => ['socket' => $part->socket],
             }),
-            'buildable' => $buildable,
             'build' => $build,
             'lists' => $this->lists($catalog, $slot, $part),
         ]);

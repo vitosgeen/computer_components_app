@@ -12,7 +12,7 @@ class PartSections
 {
     /** Filters of PartsCatalog whose values have pages. */
     private const FILTERS = ['board' => ['socket', 'chipset', 'maker'], 'cpu' => ['socket'], 'memory' => ['type'], 'storage' => [],
-        'gpu' => ['gpu', 'maker', 'brand'], 'psu' => ['watts', 'efficiency', 'maker'], 'case' => ['fits', 'maker', 'type']];
+        'gpu' => ['chip', 'maker', 'brand'], 'psu' => ['watts', 'efficiency', 'maker'], 'case' => ['fits', 'maker', 'type']];
 
     /** An address that starts with a number is that of a part, so the 970 chipset has no page; "750w" is not a number. */
     public const SLUG = '(?:[A-Za-z][A-Za-z0-9-]*|[0-9]+[Ww])';
@@ -109,7 +109,7 @@ class PartSections
                     null => '',
                     'maker' => " from $section->name",
                     'brand' => " with $section->name chips",
-                    'gpu' => " with the $section->name chip",
+                    'chip' => " with the $section->name chip",
                 }.', with their size, power connectors and the power supply that the manufacturer recommends.',
                 'psu' => "$number power supplies".match ($section?->filter) {
                     null => '',

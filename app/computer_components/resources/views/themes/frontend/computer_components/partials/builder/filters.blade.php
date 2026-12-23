@@ -1,6 +1,6 @@
 @php
     $labels = ['brand' => $step === 'gpu' ? 'Chip maker' : 'Brand', 'socket' => 'Socket', 'maker' => 'Manufacturer', 'chipset' => 'Chipset', 'form' => 'Size',
-        'ram' => 'Memory type', 'vendor' => 'Manufacturer', 'capacity' => 'Total', 'modules' => 'Modules', 'type' => 'Type', 'gpu' => 'Chip', 'vram' => 'Memory',
+        'ram' => 'Memory type', 'vendor' => 'Manufacturer', 'capacity' => 'Total', 'modules' => 'Modules', 'type' => 'Type', 'chip' => 'Chip', 'vram' => 'Memory',
         'watts' => 'Power', 'efficiency' => '80 PLUS', 'format' => 'Format', 'fits' => 'Motherboard'];
     $placeholders = ['cpu' => '9800X3D, i5-14600K', 'board' => 'B650, Tomahawk', 'memory' => 'Fury, KF560C36', 'storage' => '990 Pro, SN850X', 'gpu' => 'RTX 5070, Gaming Trio',
         'psu' => 'TUF Gaming, A850GL', 'case' => 'Pano, Prime AP201'];

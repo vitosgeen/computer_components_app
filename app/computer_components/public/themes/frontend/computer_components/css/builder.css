@@ -47,7 +47,11 @@
 .slot-memory .slot-remove { right: 1rem; }
 .slot-storage { order: 3; grid-column: 1 / -1; }
 .slot-storage::after { content: ""; position: absolute; right: -1px; bottom: .6rem; width: 6px; height: .8rem; border: 1px solid var(--line); border-right-color: var(--surface); border-radius: 6px 0 0 6px; background: var(--surface); }
-.pcb-summary { order: 4; grid-column: 1 / -1; padding: .55rem; border-radius: .5rem; background: var(--accent-fill); color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
+/* a long card in its slot; the power supply and the case are not on the board */
+.slot-gpu { order: 4; grid-column: 1 / -1; border-bottom-width: 4px; }
+.slot-psu { order: 5; }
+.slot-case { order: 6; }
+.pcb-summary { order: 7; grid-column: 1 / -1; padding: .55rem; border-radius: .5rem; background: var(--accent-fill); color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
 .pcb-summary:hover { background: var(--accent-fill-hover); color: #fff; }
 
 
@@ -91,10 +95,25 @@ a.part-title:hover { color: var(--accent); text-decoration: underline; }
 .part-action { width: 1%; padding-right: 0 !important; text-align: right; }
 .chosen { color: var(--ok); font-weight: 600; }
 
+/* beside the build there is less room for the names */
+@media (min-width: 44.01rem) {
+    .builder .parts-gpu tbody th, .builder .parts-psu tbody th, .builder .parts-case tbody th { min-width: 15.5rem; }
+    .builder .parts-gpu td:nth-child(2), .builder .parts-psu td:nth-child(6) { white-space: normal; }
+}
+@media (min-width: 44.01rem) and (max-width: 77rem) {
+    .parts-gpu td:nth-child(2), .parts-psu td:nth-child(6) { white-space: normal; }
+    /* what the name or the page of the part tells */
+    .builder .parts-gpu :is(th, td):is(:nth-child(2), :nth-child(5)) { display: none; }
+    .builder :is(.parts-psu, .parts-case) :is(th, td):nth-child(4) { display: none; }
+    .builder .parts-gpu tbody th, .builder .parts-psu tbody th, .builder .parts-case tbody th { min-width: 11.5rem; }
+    .builder :is(.parts-psu, .parts-case) :is(thead th, td) { white-space: normal; }
+}
+
 /* summary */
 .summary { margin: 0 0 1.5rem; border-top: 1px solid var(--line); }
-.summary-row { display: grid; grid-template-columns: 12rem minmax(0, 1fr); align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.summary-row { display: grid; grid-template-columns: 14rem minmax(0, 1fr); align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--line); }
 .summary dt { display: flex; align-items: center; gap: .9rem; color: var(--muted); font-weight: 500; }
+.status-check { display: block; }
 .summary dd { display: grid; gap: .2rem; justify-items: start; margin: 0; }
 
 @media (max-width: 62rem) {

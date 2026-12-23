@@ -66,9 +66,11 @@ button.nav-link { background: none; }
 .article .marks { margin-bottom: 2rem; }
 .article .marks div { padding: .7rem 0; border-top: 1px solid var(--line); }
 .status { color: var(--ok); font-size: .875rem; font-weight: 600; }
-.status-unlisted, .status-no-list, .status-other-cpu { color: var(--warn); }
+.status-unlisted, .status-no-list, .status-other-cpu, .status-unknown { color: var(--warn); }
 .status-mismatch { color: var(--bad); }
 .status-note { color: var(--muted); }
+.status-note.status-unknown { color: var(--warn); }
+.status-note.status-mismatch { color: var(--bad); }
 .article .status { display: block; font-size: 1rem; }
 
 @media (max-width: 991.98px) {

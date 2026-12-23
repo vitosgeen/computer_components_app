@@ -56,7 +56,7 @@ class PowerSupplyAndCasePagesTest extends TestCase
         $this->get("/power-supplies/$supply->id")->assertRedirect(PartPage::url($supply));
         $this->get(PartPage::url($supply))->assertOk()->assertSee('<h1>MSI MAG A750GL 1</h1>', false)->assertSee('80 PLUS Gold')
             ->assertSeeInOrder(['Other 750W power supplies', 'A750GL 2', '142 mm', 'A750GL 3'])->assertSee('href="'.url('/power-supplies/750w').'"', false)
-            ->assertDontSee('Start a build with it');
+            ->assertSee('Start a build with it');
         $this->get(PartPage::url(PowerSupply::firstWhere('watts', 1200)))->assertSee('2, up to 600 W')->assertDontSee('Other 1200W');
         $this->get(PartPage::url(PowerSupply::firstWhere('watts', 550)))->assertSee('<dt>Molex</dt><dd>None</dd>', false)->assertDontSee('<dt>SATA</dt>', false);
     }

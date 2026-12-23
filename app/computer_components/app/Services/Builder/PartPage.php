@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 /** What the page of one part needs: its address, name and specifications. */
 class PartPage
 {
-    /** First part of the address => kind of part; those in Build::SLOTS can be put in a build. */
+    /** First part of the address => kind of part, as in Build::SLOTS. */
     public const KINDS = ['motherboards' => 'board', 'processors' => 'cpu', 'memory' => 'memory', 'drives' => 'storage',
         'graphics-cards' => 'gpu', 'power-supplies' => 'psu', 'cases' => 'case'];
 
@@ -179,7 +179,7 @@ class PartPage
     }
 
     /** "1 × 16-pin, 4 × 8-pin" */
-    private static function cardConnectors(PowerSupply $supply): ?string
+    public static function cardConnectors(PowerSupply $supply): ?string
     {
         $connectors = implode(', ', array_filter([
             $supply->pcie_16pin ? "$supply->pcie_16pin × 16-pin" : null,

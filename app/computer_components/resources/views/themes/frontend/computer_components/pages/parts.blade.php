@@ -8,10 +8,10 @@
     // the lists to go on to
     $more = match (true) {
         $section === null => ['socket' => 'By socket', 'chipset' => 'By chipset', 'maker' => 'By manufacturer', 'type' => 'By type',
-            'brand' => 'By chip maker', 'gpu' => 'By chip',
+            'brand' => 'By chip maker', 'chip' => 'By chip',
             'watts' => 'By power', 'efficiency' => 'By efficiency', 'fits' => 'By motherboard'],
         $step === 'board' && $section->filter === 'socket' => ['chipset' => "Chipsets for $section->name"],
-        $step === 'gpu' && $section->filter === 'brand' => ['gpu' => "$section->name chips"],
+        $step === 'gpu' && $section->filter === 'brand' => ['chip' => "$section->name chips"],
         default => [],
     };
 @endphp
@@ -48,7 +48,7 @@
 
         @foreach ($more as $filter => $title)
             @php($links = $sections->where('filter', $filter)->when($section, fn ($links) => $links->filter(fn ($link) => $options[$filter]->contains(fn ($text, $value) => PartSections::same($link, [$filter => $value])))))
-            @php($links = match ($filter) { 'gpu' => $links->sortByDesc('name', SORT_NATURAL), 'watts' => $links->sortBy('name', SORT_NATURAL), default => $links })
+            @php($links = match ($filter) { 'chip' => $links->sortByDesc('name', SORT_NATURAL), 'watts' => $links->sortBy('name', SORT_NATURAL), default => $links })
             @if ($links->isNotEmpty())
                 <h2>{{ $title }}</h2>
                 <ul class="chips">
