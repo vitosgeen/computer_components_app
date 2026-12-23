@@ -15,7 +15,6 @@
 
 <body>
     @include(theme_path('frontend', 'layouts.nav'))
-    @include(theme_path('frontend', 'layouts.header'))
 
     <div class="site-content">
         @yield('content')
