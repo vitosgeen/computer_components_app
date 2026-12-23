@@ -12,7 +12,7 @@
         <div class="wrap">
             <div class="hero-text">
                 <h1>Build your <span>perfect PC.</span></h1>
-                <p>Choose components, check compatibility and build within your budget.</p>
+                <p>Choose the parts and see at once whether they go together.</p>
                 <div class="hero-actions">
                     <a class="btn btn-primary" href="{{ route('builder') }}">Start building @include(theme_path('frontend', 'partials.arrow'))</a>
                     <a class="btn btn-outline-primary" href="#builds">Explore builds</a>
@@ -59,13 +59,18 @@
             @endforeach
         </ul>
 
-        <section class="budget panel">
-            <h2>Choose your budget</h2>
-            <div class="budget-ranges">
-                <a class="btn btn-outline-primary" href="#build-budget">Under $1000</a>
-                <a class="btn btn-outline-primary" href="#build-streaming">$1000 – $1500</a>
-                <a class="btn btn-outline-primary" href="#build-creator">$1500+</a>
-            </div>
+        <section>
+            <h2>Browse the parts</h2>
+            <ul class="kinds">
+                @foreach (\App\Services\Builder\PartPage::KINDS as $kind => $slot)
+                    <li>
+                        <a class="kind panel" href="{{ route('parts', $kind) }}">
+                            @include(theme_path('frontend', 'partials.builder.icon'))
+                            <span>{{ ucfirst(\App\Services\Builder\PartPage::plural($kind)) }} <small>{{ number_format($kinds[$kind]) }}</small></span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
         </section>
 
         <section id="builds">
@@ -88,15 +93,15 @@
         <section class="reasons">
             <div class="reason">
                 <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l21 17-10 1.500L11.5 31z"/><path d="M18 22.500l5 9" stroke-linecap="round"/></svg>
-                <div><h3>Easy to use</h3><p>Intuitive design makes it simple for beginners.</p></div>
+                <div><h3>Easy to use</h3><p>Start with any part you have or like. After each choice you see what goes with it.</p></div>
             </div>
             <div class="reason">
                 <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 3l13 4.500v9.500c0 8-5.5 13-13 16-7.5-3-13-8-13-16V7.500z"/><path d="M12 18l4.5 4.5 8-9"/></svg>
-                <div><h3>Smart compatibility</h3><p>No more guessing—everything just fits.</p></div>
+                <div><h3>Checked parts</h3><p>Socket, memory, power and size are compared, and the build says what does not fit.</p></div>
             </div>
             <div class="reason">
                 <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 4l15 8-15 8-15-8z"/><path d="M3 18l15 8 15-8M3 24l15 8 15-8"/></svg>
-                <div><h3>Balanced performance</h3><p>Balanced builds tailored to your budget.</p></div>
+                <div><h3>Data from the makers</h3><p>What fits is taken from the manufacturers' own pages. What they do not state is marked as not confirmed.</p></div>
             </div>
         </section>
     </div>

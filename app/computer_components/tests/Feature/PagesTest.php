@@ -2,8 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Cooler;
+use App\Models\GraphicsCard;
 use App\Models\Manufacturer;
+use App\Models\PcCase;
+use App\Models\PowerSupply;
 use App\Models\User;
+use App\Services\Builder\PartPage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -24,6 +29,26 @@ class PagesTest extends TestCase
             $this->get($page)->assertOk()->assertDontSee('href="#"', false);
         }
         $this->get('/no-such-page')->assertNotFound()->assertSee('Page not found');
+    }
+
+    public function test_the_home_page_leads_to_the_parts_and_to_whole_example_builds(): void
+    {
+        $maker = Manufacturer::forceCreate(['name' => 'MSI'])->id;
+        $example = config('builder.examples.gaming');
+        $part = fn (string $slot, array $more = []) => $more + ['manufacturer_id' => $maker, 'name' => $slot, 'link' => $example[$slot]];
+        $ids = [
+            'cooler' => Cooler::create($part('cooler'))->id,
+            'gpu' => GraphicsCard::create($part('gpu', ['gpu' => 'GeForce RTX 5060', 'length_mm' => 225]))->id,
+            'psu' => PowerSupply::create($part('psu', ['watts' => 650]))->id,
+            'case' => PcCase::create($part('case', ['max_gpu_mm' => 390]))->id,
+        ];
+        PcCase::create(['manufacturer_id' => $maker, 'name' => 'Old case without limits', 'link' => 'https://x.test/old']);
+
+        $home = $this->get('/')->assertOk()->assertSee(e(route('builder', $ids)), false)->assertDontSee('$')->assertDontSee('budget');
+        foreach (array_keys(PartPage::KINDS) as $kind) {
+            $home->assertSee('href="'.route('parts', $kind).'"', false);
+        }
+        $home->assertSee('Cases <small>1</small>', false)->assertSee('Memory <small>0</small>', false);
     }
 
     public function test_a_name_does_not_make_an_admin(): void

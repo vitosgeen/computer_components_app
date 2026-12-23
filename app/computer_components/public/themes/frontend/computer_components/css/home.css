@@ -37,10 +37,11 @@
 .makers a:hover { color: var(--accent); }
 .maker-logo { height: 1.05rem; background: currentColor; -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
 
-.home .budget { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .85rem 2rem; padding: .85rem 1.5rem; }
-.budget h2 { margin: 0; font-size: 1.4rem; }
-.budget-ranges { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; }
-.budget-ranges .btn { padding-inline: 1.5rem; }
+.home .kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem 1.1rem; margin: 0; padding: 0; list-style: none; }
+.kind { display: flex; align-items: center; gap: .85rem; height: 100%; padding: .85rem 1.1rem; color: var(--ink); font-weight: 600; line-height: 1.25; text-decoration: none; }
+.kind:hover { border-color: var(--accent); color: var(--ink); }
+.kind .part-icon { flex: none; width: 1.9rem; height: 1.9rem; color: var(--accent); }
+.kind small { display: block; color: var(--muted); font-size: .875rem; font-weight: 400; }
 
 .builds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
 .all-builds { margin: 1rem 0 0; font-weight: 600; }
@@ -68,6 +69,7 @@
     .hero-photo.only-light, .hero-photo.only-dark { margin-bottom: 1rem; }
     .starts, .builds, .home .reasons { grid-template-columns: minmax(0, 1fr); }
     .build img { aspect-ratio: 2; }
+    .home .kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .home .makers { justify-content: center; }
     .makers li { flex: 0 0 auto; border: 0; }
     .reason, .reason:first-child { padding: 1rem 0; border-left: 0; }
@@ -76,8 +78,12 @@
 @media (max-width: 36rem) {
     .start { font-size: 1.15rem; }
     .start img { height: 8rem; }
-    .budget-ranges { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: .75rem; }
-    .budget-ranges .btn { padding-inline: .25rem; white-space: nowrap; }
+    .kind { padding: .7rem .6rem; gap: .5rem; font-size: .9375rem; }
+    .kind .part-icon { width: 1.6rem; height: 1.6rem; }
+    .home .kinds { gap: .65rem; }
+}
+@media (max-width: 23rem) {
+    .kind { padding-inline: .5rem; gap: .4rem; font-size: .8125rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior: smooth; }
