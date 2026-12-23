@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cpu;
+use App\Models\GraphicsCard;
 use App\Models\Memory;
 use App\Models\Motherboard;
 use App\Models\StorageDevice;
@@ -14,7 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** A page for each motherboard, processor, memory module and drive, with the parts it was tested with. */
+/** Lists of parts and a page for each part, with the parts it was tested with or, for a graphics card, its like. */
 class PartController extends Controller
 {
     private const ROWS = 10;
@@ -44,12 +45,12 @@ class PartController extends Controller
         $plain = count($filters) === ($section ? 1 : 0);
 
         return view(theme_path('frontend', 'pages.parts'), $list + [
-            'kind' => ucfirst($kind),
+            'kind' => ucfirst(PartPage::plural($kind)),
             'step' => $slot,
             'build' => $build,
             'section' => $section,
             'sections' => $sections->of($slot),
-            'heading' => $section ? "$section->name ".($slot === 'memory' ? 'memory' : $kind) : ucfirst($kind),
+            'heading' => $section ? "$section->name ".PartPage::plural($kind) : ucfirst(PartPage::plural($kind)),
             'about' => $sections->about($slot, $section, $plain ? $list['parts']->total() : ($section->count ?? $catalog->query($slot, $build)->count())),
             'twin' => $twin ? [$other, $twin] : null,
             'indexed' => ! $asked && ($input['sort'] ?? '') === '',
@@ -75,9 +76,11 @@ class PartController extends Controller
             'cpu' => Cpu::query(),
             'memory' => Memory::query(),
             'storage' => StorageDevice::query(),
+            'gpu' => GraphicsCard::pickable()->with('manufacturer'),
         };
         $part = $part->findOrFail((int) $slug);
-        $build = Build::fromIds(array_map('intval', array_filter($request->only(Build::SLOTS), 'is_scalar')));
+        $buildable = in_array($slot, Build::SLOTS, true);
+        $build = $buildable ? Build::fromIds(array_map('intval', array_filter($request->only(Build::SLOTS), 'is_scalar'))) : new Build;
         if ($slug !== PartPage::slug($part)) {
             return redirect()->to(PartPage::url($part, $build->ids()), 301);
         }
@@ -85,7 +88,12 @@ class PartController extends Controller
         return view(theme_path('frontend', 'pages.part'), [
             'slot' => $slot,
             'part' => $part,
-            'section' => $sections->matching($slot, $slot === 'memory' ? ['type' => $part->type] : ['socket' => $part->socket]),
+            'section' => $sections->matching($slot, match ($slot) {
+                'memory' => ['type' => $part->type],
+                'gpu' => ['gpu' => $part->gpu],
+                default => ['socket' => $part->socket],
+            }),
+            'buildable' => $buildable,
             'build' => $build,
             'lists' => $this->lists($catalog, $slot, $part),
         ]);
@@ -94,6 +102,11 @@ class PartController extends Controller
     /** @return array<string, array{parts: iterable, total: int, chipsets?: iterable}> the first parts it was tested with, by slot */
     private function lists(PartsCatalog $catalog, string $slot, $part): array
     {
+        if ($slot === 'gpu') {
+            $like = $catalog->query('gpu', new Build)->where('gpu', $part->gpu)->whereKeyNot($part->id);
+
+            return ['gpu' => ['total' => $like->count(), 'parts' => $like->orderByRaw('length_mm is null')->orderBy('length_mm')->orderBy('name')->limit(self::ROWS)->get()]];
+        }
         $alone = new Build(...[$slot => $part]);
         if ($slot !== 'board') {
             if ($slot !== 'cpu' && ! $part->boards_count) {

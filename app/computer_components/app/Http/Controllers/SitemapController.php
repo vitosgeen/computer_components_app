@@ -31,7 +31,8 @@ class SitemapController extends Controller
         foreach (PartPage::KINDS as $slot) {
             $parts = $catalog->query($slot, new Build);
             $table = $parts->getModel()->getTable();
-            $columns = ['board' => ['title', 'manufacturer_id'], 'cpu' => ['brand', 'name'], 'memory' => ['vendor', 'part_number'], 'storage' => ['vendor', 'model']][$slot];
+            $columns = ['board' => ['title', 'manufacturer_id'], 'cpu' => ['brand', 'name'], 'memory' => ['vendor', 'part_number'], 'storage' => ['vendor', 'model'],
+                'gpu' => ['name', 'manufacturer_id']][$slot];
             $parts->select(array_map(fn (string $column) => "$table.$column", ['id', ...$columns]))
                 ->when(self::FEWEST_BOARDS[$slot] ?? null, fn ($query, $fewest) => $query->where('boards_count', '>=', $fewest))
                 ->orderBy("$table.id");

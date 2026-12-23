@@ -6,17 +6,22 @@
 
     $name = PartPage::name($part);
     $specs = PartPage::specs($part);
-    $maker = $slot === 'board' ? $part->manufacturer->name : ($part->vendor ?? $part->brand);
-    $plural = ['cpu' => 'Processors', 'board' => 'Motherboards', 'memory' => 'Memory', 'storage' => 'Drives'];
+    $maker = in_array($slot, ['board', 'gpu'], true) ? $part->manufacturer->name : ($part->vendor ?? $part->brand);
+    $plural = ['cpu' => 'Processors', 'board' => 'Motherboards', 'memory' => 'Memory', 'storage' => 'Drives', 'gpu' => 'Graphics cards'];
+    [$about, $summary] = match ($slot) {
+        'board' => ['tested processors, memory and drives', 'Processors, memory and drives it was tested with by the manufacturer.'],
+        'gpu' => ['size and power', "Size, power and other $part->gpu cards."],
+        default => ['compatible motherboards', 'Motherboards it was tested with by the motherboard manufacturers.'],
+    };
     $ids = $build->ids();
     $inBuild = ($ids[$slot] ?? null) === $part->id;
     $kept = array_diff_key($ids, [$slot => 1]);
 @endphp
 
-@section('title', "$name: " . ($slot === 'board' ? 'tested processors, memory and drives' : 'compatible motherboards') . ' | BuildYourPC')
+@section('title', "$name: $about | BuildYourPC")
 
 @push('head')
-    <meta name="description" content="{{ implode(': ', array_filter([$name, collect($specs)->take(4)->map(fn ($value, $label) => mb_strtolower($label) . " $value")->join(', ')])) }}. {{ $slot === 'board' ? 'Processors, memory and drives' : 'Motherboards' }} it was tested with by the {{ $slot === 'board' ? 'manufacturer' : 'motherboard manufacturers' }}.">
+    <meta name="description" content="{{ implode(': ', array_filter([$name, collect($specs)->take(4)->map(fn ($value, $label) => mb_strtolower($label) . " $value")->join(', ')])) }}. {{ $summary }}">
     <link rel="canonical" href="{{ PartPage::url($part) }}">
     <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">
@@ -41,7 +46,7 @@
 
     <div class="part-top">
         <div class="part-picture">
-            @if ($slot === 'board' && ($photo = $part->photo()))
+            @if (in_array($slot, ['board', 'gpu'], true) && ($photo = $part->photo()))
                 <img src="{{ $photo }}" alt="{{ $name }}" onload="this.dataset.loaded = 1" onerror="this.remove()">
             @endif
             @include(theme_path('frontend', 'partials.builder.tile'))
@@ -56,31 +61,40 @@
                 </dl>
             @endif
             <p class="part-actions">
-                @if ($inBuild)
+                @if (! $buildable)
+                    {{-- the builder has no step for it yet --}}
+                @elseif ($inBuild)
                     <a class="btn btn-primary" href="{{ route('builder', $ids) }}">Back to your build</a>
                 @else
                     <a class="btn btn-primary" href="{{ route('builder', $kept + [$slot => $part->id]) }}">{{ isset($ids[$slot]) ? 'Put it in your build instead' : ($ids ? 'Add to your build' : 'Start a build with it') }}</a>
                 @endif
-                @if ($slot === 'board' && $part->link)
-                    <a href="{{ $part->link }}" rel="noopener noreferrer" target="_blank">Manufacturer's page</a>
+                @if (in_array($slot, ['board', 'gpu'], true) && $part->link)
+                    <a @class(['btn btn-primary' => ! $buildable]) href="{{ $part->link }}" rel="noopener noreferrer" target="_blank">Manufacturer's page</a>
                 @endif
             </p>
         </div>
     </div>
 
     @foreach ($lists as $listed => $list)
+        @continue($listed === 'gpu' && ! $list['total'])
         @php
             $columns = [
                 'cpu' => ['Cores', 'Base clock', 'Power', 'BIOS from'],
                 'board' => ['Socket', 'Chipset', 'Size', 'Memory', ...($slot === 'cpu' ? ['BIOS from'] : [])],
                 'memory' => ['Size', 'Type', 'Speed', 'Timings'],
                 'storage' => ['Type', 'Interface', 'Capacity'],
+                'gpu' => ['Memory', 'Length', 'Thickness', 'Power supply'],
             ][$listed];
-            $all = fn (array $more = []) => route('builder', [$slot => $part->id, 'step' => $listed] + $kept + $more);
-            $what = ['cpu' => 'processor', 'board' => 'motherboard', 'memory' => 'module', 'storage' => 'drive'][$listed];
+            $all = fn (array $more = []) => $listed === 'gpu' ? PartSections::url('gpu', $section, $section ? [] : ['gpu' => $part->gpu]) : route('builder', [$slot => $part->id, 'step' => $listed] + $kept + $more);
+            $what = ['cpu' => 'processor', 'board' => 'motherboard', 'memory' => 'module', 'storage' => 'drive', 'gpu' => 'graphics card'][$listed];
         @endphp
         <section>
-            <h2>{{ $listed === 'board' ? 'Motherboards it was tested on' : ($listed === 'cpu' ? 'Supported processors' : 'Tested ' . strtolower($plural[$listed])) }}</h2>
+            <h2>{{ match ($listed) {
+                'board' => 'Motherboards it was tested on',
+                'cpu' => 'Supported processors',
+                'gpu' => "Other $part->gpu cards",
+                default => 'Tested ' . strtolower($plural[$listed]),
+            } }}</h2>
             @if (! $list['total'])
                 <p class="lead-text">
                     @if ($listed === 'board')
@@ -116,6 +130,7 @@
                                         trim($row->memory_type . ($row->memory_slots ? " × {$row->memory_slots}" : '')), PartPage::bios($row->bios) ?? 'Any'],
                                     'memory' => [$row->size, $row->type, $row->run_speed ?? $row->speed, $row->timing],
                                     'storage' => [$row->type, $row->interface, $row->size],
+                                    'gpu' => array_slice(PartPage::gpuCells($row), 1),
                                 };
                                 $note = $listed === 'cpu' ? $row->pivot->note : $row->note;
                             @endphp
@@ -123,7 +138,7 @@
                                 <th scope="row">
                                     <div class="part">
                                         @include(theme_path('frontend', 'partials.builder.photo'), ['of' => $row, 'slot' => $listed,
-                                            'maker' => $listed === 'board' ? $row->manufacturer->name : ($row->vendor ?? $row->brand)])
+                                            'maker' => in_array($listed, ['board', 'gpu'], true) ? $row->manufacturer->name : ($row->vendor ?? $row->brand)])
                                         <span>
                                             <a class="part-title" href="{{ PartPage::url($row, $ids) }}">{{ PartPage::name($row) }}</a>
                                             @if ($note)
@@ -142,7 +157,7 @@
                 @if ($list['total'] > count($list['parts']))
                     <a class="btn btn-outline-primary" href="{{ $all() }}">
                         {{-- the other parts of the build shorten the list of boards --}}
-                        {{ $kept && $listed === 'board' ? 'See the motherboards for your build' : 'See all ' . number_format($list['total']) . ' ' . Str::plural($what, $list['total']) }}
+                        {{ $kept && $listed === 'board' ? 'See the motherboards for your build' : 'See all ' . number_format($list['total'] + ($listed === 'gpu' ? 1 : 0)) . ' ' . Str::plural($what, $list['total']) }}
                     </a>
                 @endif
             @endif

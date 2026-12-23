@@ -3,6 +3,7 @@
 namespace App\Services\Builder;
 
 use App\Models\Cpu;
+use App\Models\GraphicsCard;
 use App\Models\Memory;
 use App\Models\Motherboard;
 use App\Models\StorageDevice;
@@ -23,7 +24,8 @@ class PartsCatalog
 {
     private const PER_PAGE = 30;
 
-    public const NAMES = ['cpu' => 'Processor', 'board' => 'Motherboard', 'memory' => 'Memory', 'storage' => 'Storage'];
+    public const NAMES = ['cpu' => 'Processor', 'board' => 'Motherboard', 'memory' => 'Memory', 'storage' => 'Storage',
+        'gpu' => 'Graphics card'];
 
     /** Filters by slot: name in the URL => column. */
     public const FILTERS = [
@@ -32,6 +34,8 @@ class PartsCatalog
             'form' => 'motherboards.form_factor', 'ram' => 'motherboards.memory_type'],
         'memory' => ['type' => 'memories.type', 'vendor' => 'memories.vendor', 'capacity' => 'memories.total_gb', 'modules' => 'memories.modules'],
         'storage' => ['vendor' => 'storage_devices.vendor', 'type' => 'storage_devices.type'],
+        'gpu' => ['brand' => 'graphics_cards.brand', 'gpu' => 'graphics_cards.gpu', 'maker' => 'graphics_cards.manufacturer_id',
+            'vram' => 'graphics_cards.memory_gb'],
     ];
 
     /** Manufacturers' lists: table and id of the part. */
@@ -46,6 +50,7 @@ class PartsCatalog
         'board' => ['motherboards.title', 'motherboards.model'],
         'memory' => ['memories.vendor', 'memories.part_number'],
         'storage' => ['storage_devices.vendor', 'storage_devices.model'],
+        'gpu' => ['graphics_cards.name', 'graphics_cards.model', 'graphics_cards.gpu'],
     ];
 
     /**
@@ -84,6 +89,14 @@ class PartsCatalog
             'boards' => ['desc', ['storage_devices.boards_count']],
             'interface' => ['asc', ["nullif(storage_devices.interface, 'N/A')"]],
             'size' => ['desc', ["nullif(storage_devices.size + 0, 0) * case when storage_devices.size like '%T%' then 1000 else 1 end"]],
+        ],
+        'gpu' => [
+            'name' => ['asc', ['(select m.name from manufacturers m where m.id = graphics_cards.manufacturer_id)', 'graphics_cards.name']],
+            'chip' => ['asc', ['graphics_cards.gpu']],
+            'vram' => ['desc', ['graphics_cards.memory_gb']],
+            'length' => ['asc', ['graphics_cards.length_mm']],
+            'thickness' => ['asc', ['graphics_cards.thickness_mm']],
+            'psu' => ['asc', ['graphics_cards.psu_w']],
         ],
     ];
 
@@ -131,6 +144,7 @@ class PartsCatalog
             'board' => $this->boards($build, $showAll),
             'memory' => $this->memories($build),
             'storage' => $this->storage($build),
+            'gpu' => GraphicsCard::pickable()->with('manufacturer'),
         };
     }
 
@@ -142,6 +156,7 @@ class PartsCatalog
             'board' => ['socket' => 'Socket', 'chipset' => 'Chipset', 'form' => 'Size', 'ram' => 'Memory'] + ($build->cpu ? ['bios' => 'BIOS from'] : []),
             'memory' => ['size' => 'Size', 'type' => 'Type', 'speed' => 'Speed', 'timing' => 'Timings'] + ($build->startsWith('memory') ? ['boards' => 'Boards'] : []),
             'storage' => ['type' => 'Type', 'interface' => 'Interface', 'size' => 'Capacity'] + ($build->startsWith('storage') ? ['boards' => 'Boards'] : []),
+            'gpu' => ['chip' => 'Chip', 'vram' => 'Memory', 'length' => 'Length', 'thickness' => 'Thickness', 'psu' => 'Power supply'],
             default => [],
         };
     }
@@ -289,6 +304,9 @@ class PartsCatalog
             return $query->join('manufacturers as m', 'm.id', '=', $column)->orderBy('m.name')->pluck('m.name', 'm.id');
         }
         $values = $query->toBase()->orderBy($column)->pluck($column);
+        if ($name === 'vram') {
+            $values = $values->map(fn ($gb) => (string) (float) $gb); // "16", not "16.00"
+        }
 
         // "Team" and "TEAM" are one value for the database's comparison
         return $values->unique(fn ($value) => mb_strtolower((string) $value))->mapWithKeys(fn ($value) => [$value => $value]);
@@ -328,7 +346,7 @@ class PartsCatalog
                 $list = Str::after($table, ' as ');
                 $query->addSelect("$list.motherboard_id as $list")->orderByRaw("$list.motherboard_id is null");
             }
-        } elseif ($build->board === null && $slot !== 'cpu') {
+        } elseif ($build->board === null && in_array($slot, ['memory', 'storage'], true)) {
             $query->orderByDesc('boards_count');
         }
         match ($slot) {
@@ -338,6 +356,9 @@ class PartsCatalog
             'memory' => $query->select('memories.*')->when($linked, fn ($query) => $query->addSelect('l.run_speed', 'l.note'))
                 ->orderByRaw('cast(memories.speed as unsigned) desc')->orderBy('memories.vendor')->orderBy('memories.part_number'),
             'storage' => $query->select('storage_devices.*')->orderBy('storage_devices.vendor')->orderBy('storage_devices.model'),
+            // the newest and the strongest first
+            'gpu' => $query->select('graphics_cards.*')->orderByDesc('graphics_cards.bus')->orderByDesc('graphics_cards.memory_gb')
+                ->orderByDesc('graphics_cards.psu_w')->orderBy('graphics_cards.name'),
         };
 
         return $query->orderBy($query->getModel()->getQualifiedKeyName())->paginate(self::PER_PAGE, page: $page)->withQueryString();

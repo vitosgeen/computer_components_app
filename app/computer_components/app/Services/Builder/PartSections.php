@@ -11,7 +11,8 @@ use Illuminate\Support\Str;
 class PartSections
 {
     /** Filters of PartsCatalog whose values have pages. */
-    private const FILTERS = ['board' => ['socket', 'chipset', 'maker'], 'cpu' => ['socket'], 'memory' => ['type'], 'storage' => []];
+    private const FILTERS = ['board' => ['socket', 'chipset', 'maker'], 'cpu' => ['socket'], 'memory' => ['type'], 'storage' => [],
+        'gpu' => ['gpu', 'maker', 'brand']];
 
     /** An address that starts with a digit is that of a part, so the 970 chipset has no page. */
     public const SLUG = '[A-Za-z][A-Za-z0-9-]*';
@@ -38,7 +39,8 @@ class PartSections
             return null;
         }
 
-        return $this->by($slot, $filter)->first(fn (object $section) => self::same($section, $filters));
+        // only one of two sections with the same address has a page
+        return $this->of($slot)->first(fn (object $section) => $section->filter === $filter && self::same($section, $filters));
     }
 
     /** Whether the filters have the value of the section; for the database "Team" and "TEAM" are one. */
@@ -84,6 +86,12 @@ class PartSections
                     .'with the motherboards whose manufacturer lists each of them.',
                 'memory' => "$number ".($section ? "$section->name " : '').'memory modules that motherboard manufacturers tested, with the boards they were tested on.',
                 'storage' => "$number SSDs and hard drives that motherboard manufacturers tested, with the boards they were tested on.",
+                'gpu' => "$number graphics cards".match ($section?->filter) {
+                    null => '',
+                    'maker' => " from $section->name",
+                    'brand' => " with $section->name chips",
+                    'gpu' => " with the $section->name chip",
+                }.', with their size, power connectors and the power supply that the manufacturer recommends.',
             };
         }
         $has = fn (string $column) => Motherboard::pickable()->where(PartsCatalog::FILTERS['board'][$section->filter], $section->value)

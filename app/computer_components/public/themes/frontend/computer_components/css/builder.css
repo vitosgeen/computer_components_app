@@ -73,7 +73,7 @@
 [aria-sort="ascending"] .up, [aria-sort="descending"] .down { fill: var(--accent); opacity: 1; }
 [aria-sort="ascending"] .down, [aria-sort="descending"] .up { opacity: 0; }
 .parts tbody th { font-weight: 400; }
-.parts-board td { white-space: nowrap; }
+.parts-board td, .parts-gpu td { white-space: nowrap; }
 .parts .is-chosen { background: var(--accent-soft); }
 .part { display: flex; align-items: center; gap: 1rem; }
 /* the manufacturer's mark is seen until the photo is loaded; without scripts the photo lies over it at once */

@@ -67,7 +67,7 @@ a:hover { color: var(--accent); }
 .status-note { color: var(--muted); }
 .article .status { display: block; font-size: 1rem; }
 
-@media (max-width: 991.98px) {
+@media (max-width: 1199.98px) {
     .topbar .navbar-nav { gap: 0; }
     .topbar .nav-link { padding: .6rem 0; }
     .topbar .nav-link.active { border-color: transparent; color: var(--accent); }

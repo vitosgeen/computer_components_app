@@ -1,4 +1,4 @@
-<nav class="navbar navbar-expand-lg topbar" aria-label="Main">
+<nav class="navbar navbar-expand-xl topbar" aria-label="Main">
     <div class="wrap">
         <a class="brand" href="{{ route('home') }}">
             <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
@@ -7,7 +7,7 @@
             </svg>
             BuildYourPC
         </a>
-        <button class="navbar-toggler d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Menu">
+        <button class="navbar-toggler d-xl-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Menu">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
@@ -15,7 +15,7 @@
                 <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('builder')]) href="{{ route('builder') }}" @if (request()->routeIs('builder')) aria-current="page" @endif>Builder</a></li>
                 @foreach (array_keys(\App\Services\Builder\PartPage::KINDS) as $menuKind)
                     @php($here = request()->routeIs('parts', 'part') && request()->route('kind') === $menuKind)
-                    <li class="nav-item"><a @class(['nav-link', 'active' => $here]) href="{{ route('parts', $menuKind) }}" @if ($here) aria-current="true" @endif>{{ ucfirst($menuKind) }}</a></li>
+                    <li class="nav-item"><a @class(['nav-link', 'active' => $here]) href="{{ route('parts', $menuKind) }}" @if ($here) aria-current="true" @endif>{{ ucfirst(\App\Services\Builder\PartPage::plural($menuKind)) }}</a></li>
                 @endforeach
             </ul>
             <div class="topbar-actions">

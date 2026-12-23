@@ -237,7 +237,7 @@ class BuilderTest extends TestCase
         foreach (['memory', 'storage'] as $step) {
             $this->builder(['step' => $step, 'sort' => '-boards'])->assertOk()->assertSee('aria-sort', false);
         }
-        foreach (PartsCatalog::SORTS as $step => $sorts) {
+        foreach (array_intersect_key(PartsCatalog::SORTS, array_flip(Build::SLOTS)) as $step => $sorts) {
             foreach (array_keys($sorts) as $name) {
                 foreach ([$this->withLists, $this->withoutLists] as $board) {
                     foreach ([$name, "-$name"] as $sort) {

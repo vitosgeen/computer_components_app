@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\GraphicsCard;
 use App\Models\Motherboard;
 use App\Services\Thumbnail;
 use Illuminate\Console\Command;
@@ -15,12 +16,13 @@ class MakeThumbnails extends Command
 
     protected $signature = 'app:make-thumbnails';
 
-    protected $description = 'Make small local copies of motherboard photos whose site has no small version';
+    protected $description = 'Make small local copies of photos of motherboards and graphics cards whose site has no small version';
 
     public function handle(): int
     {
         $images = Motherboard::pickable()->whereNotNull('image')->get()
-            ->filter(fn (Motherboard $board) => $board->needsLocalThumbnail())
+            ->concat(GraphicsCard::pickable()->whereNotNull('image')->get())
+            ->filter(fn (Motherboard|GraphicsCard $part) => $part->needsLocalThumbnail())
             ->pluck('image')->unique()->reject(fn (string $image) => is_file(Thumbnail::path($image)))->values();
         $this->info($images->count().' photos to make small');
 

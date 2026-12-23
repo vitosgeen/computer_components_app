@@ -3,6 +3,7 @@
 namespace App\Services\Builder;
 
 use App\Models\Cpu;
+use App\Models\GraphicsCard;
 use App\Models\Memory;
 use App\Models\Motherboard;
 use App\Models\StorageDevice;
@@ -12,13 +13,20 @@ use Illuminate\Support\Str;
 /** What the page of one part needs: its address, name and specifications. */
 class PartPage
 {
-    /** First part of the address => slot of a build. */
-    public const KINDS = ['motherboards' => 'board', 'processors' => 'cpu', 'memory' => 'memory', 'drives' => 'storage'];
+    /** First part of the address => kind of part; those in Build::SLOTS can be put in a build. */
+    public const KINDS = ['motherboards' => 'board', 'processors' => 'cpu', 'memory' => 'memory', 'drives' => 'storage',
+        'graphics-cards' => 'gpu'];
+
+    /** "graphics cards", as in a heading or the menu */
+    public static function plural(string $kind): string
+    {
+        return str_replace('-', ' ', $kind);
+    }
 
     public static function name(Model $part): string
     {
         [$maker, $title] = match (true) {
-            $part instanceof Motherboard => [$part->manufacturer->name, $part->title],
+            $part instanceof Motherboard, $part instanceof GraphicsCard => [$part->manufacturer->name, $part->title],
             $part instanceof Cpu => [$part->brand, $part->name],
             $part instanceof Memory => [$part->vendor, $part->part_number],
             $part instanceof StorageDevice => [$part->vendor, $part->model],
@@ -41,6 +49,7 @@ class PartPage
             $part instanceof Cpu => 'cpu',
             $part instanceof Memory => 'memory',
             $part instanceof StorageDevice => 'storage',
+            $part instanceof GraphicsCard => 'gpu',
         };
 
         return route('part', ['kind' => array_search($slot, self::KINDS, true), 'part' => self::slug($part)] + $build);
@@ -82,9 +91,35 @@ class PartPage
                 'Interface' => $part->interface,
                 'Capacity' => $part->size,
             ],
+            $part instanceof GraphicsCard => [
+                'Chip' => $part->gpu,
+                'Memory' => trim(($part->memory_gb ? "$part->memory_gb GB " : '').$part->memory_type),
+                'Length' => $part->length_mm ? "$part->length_mm mm" : null,
+                'Height' => $part->width_mm ? "$part->width_mm mm" : null,
+                'Thickness' => $part->thickness_mm ? "$part->thickness_mm mm" : null,
+                'Slots taken' => $part->slots,
+                'Radiator' => $part->radiator_mm ? "$part->radiator_mm mm" : null,
+                'Power connectors' => match ($part->power_connectors) {
+                    null => 'Not stated',
+                    'none' => 'None, powered by the slot',
+                    'GC-HPWR' => 'GC-HPWR, on the motherboard',
+                    default => str_replace(' x ', ' × ', $part->power_connectors),
+                },
+                'Recommended power supply' => $part->psu_w ? "$part->psu_w W" : null,
+                'Power draw' => $part->tdp_w ? "$part->tdp_w W" : null,
+                'Bus' => $part->bus,
+            ],
         };
 
         return array_filter(array_map(fn ($value) => trim((string) $value), $specs), fn ($value) => ! in_array(strtoupper($value), ['', '-', 'N/A', 'NA'], true));
+    }
+
+    /** @return array<int, ?string> cells of a table, in the order of PartsCatalog::columns() */
+    public static function gpuCells(GraphicsCard $card): array
+    {
+        $unit = fn (int|float|null $value, string $unit) => $value ? "$value $unit" : null;
+
+        return [$card->gpu, $unit($card->memory_gb, 'GB'), $unit($card->length_mm, 'mm'), $unit($card->thickness_mm, 'mm'), $unit($card->psu_w, 'W')];
     }
 
     /** The BIOS version a processor needs; null if any will do or it is not known. */

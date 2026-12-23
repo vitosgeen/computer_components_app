@@ -48,8 +48,9 @@
                             trim($part->memory_type . ($part->memory_slots ? " × {$part->memory_slots}" : '')), $bios ?? 'Any']],
                         'memory' => [$part->part_number, [$part->size, $part->type, $part->run_speed ?? $part->speed, $part->timing, $part->boards_count]],
                         'storage' => [$part->model, [$part->type, $part->interface, $part->size, $part->boards_count]],
+                        'gpu' => [$part->title, \App\Services\Builder\PartPage::gpuCells($part)],
                     };
-                    $maker = $step === 'board' ? $part->manufacturer->name : $part->vendor;
+                    $maker = in_array($step, ['board', 'gpu'], true) ? $part->manufacturer->name : $part->vendor;
                 @endphp
                 <tr @class(['is-chosen' => $part->id === $chosen])>
                     <th scope="row">
