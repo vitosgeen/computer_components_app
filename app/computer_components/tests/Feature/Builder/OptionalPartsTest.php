@@ -115,6 +115,46 @@ class OptionalPartsTest extends TestCase
         $this->get(PartPage::url($card, $this->base))->assertOk()->assertSee('Add to your build')->assertSee('step=psu', false);
     }
 
+    public function test_the_build_warns_of_parts_that_do_not_go_together(): void
+    {
+        $small = $this->case('Small case', ['motherboards' => 'Micro-ATX, Mini-ITX', 'max_gpu_mm' => 250]);
+        $card = $this->card('Card');
+        $page = $this->builder($this->base + ['case' => $small->id, 'gpu' => $card->id, 'step' => 'memory'])->assertSee('These parts do not go together')
+            ->assertSee('The motherboard is ATX, the case takes Micro-ATX, Mini-ITX.');
+        $this->assertSame(1, substr_count($page->getContent(), '300 mm long, the case takes up to 250 mm.')); // once for the pair
+        preg_match_all('/slot-(\w+)[^"]*is-conflict/', $page->getContent(), $marked);
+        $this->assertEqualsCanonicalizing(['board', 'gpu', 'case'], $marked[1]);
+        $this->builder($this->base + ['gpu' => $card->id, 'step' => 'memory'])->assertDontSee('do not go together')->assertDontSee('is-conflict');
+
+        $old = Cpu::create(['key' => 'old', 'brand' => 'AMD', 'model' => 'Old', 'name' => 'Old', 'socket' => 'AM4']);
+        $ddr4 = Memory::create(['key' => 'd4', 'vendor' => 'V', 'part_number' => 'D4', 'type' => 'DDR4', 'modules' => 2]);
+        $this->builder(['cpu' => $old->id, 'memory' => $ddr4->id] + $this->base)->assertSee('Some parts do not go together')
+            ->assertSee('The processor is for socket AM4, the motherboard has AM5.')->assertSee('The memory is DDR4, the motherboard takes DDR5.');
+    }
+
+    public function test_the_order_of_boards_for_a_case_and_the_chosen_part(): void
+    {
+        $this->board('A tiny board', 'Mini-ITX');
+        $micro = $this->board('A micro board', 'Micro ATX');
+        $case = $this->case('Case');
+        $this->builder(['case' => $case->id, 'step' => 'board'])->assertSeeInOrder(['>Big board<', '>A micro board<', '>A tiny board<'], false);
+        $this->builder(['case' => $case->id, 'board' => $micro->id, 'step' => 'board'])->assertSeeInOrder(['>A micro board<', '>Big board<', '>A tiny board<'], false);
+        $this->builder(['case' => $case->id, 'board' => $micro->id, 'step' => 'board', 'sort' => '-name'])->assertSeeInOrder(['>Big board<', '>A tiny board<', '>A micro board<'], false);
+    }
+
+    public function test_the_order_with_other_parts_and_with_a_case_that_states_no_sizes(): void
+    {
+        $first = $this->board('A board', 'ATX');
+        foreach ([$first->id, $this->base['board']] as $board) {
+            Motherboard::find($board)->storageDevices()->attach($this->base['storage']);
+        }
+        StorageDevice::query()->update(['boards_count' => 2]);
+        $build = ['storage' => $this->base['storage'], 'step' => 'board'];
+        $this->builder($build)->assertSeeInOrder(['>A board<', '>Big board<'], false);
+        $this->builder($build + ['board' => $this->base['board']])->assertSeeInOrder(['>Big board<', '>A board<'], false);
+        $this->builder(['case' => $this->case('Silent', ['motherboards' => null])->id, 'step' => 'board'])->assertSee('Big board');
+    }
+
     public function test_only_parts_that_fit_are_offered(): void
     {
         $card = $this->card('Chosen card');

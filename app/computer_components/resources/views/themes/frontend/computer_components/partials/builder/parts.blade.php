@@ -3,7 +3,7 @@
 @endphp
 @if ($parts->isEmpty())
     <p class="lead-text nothing">
-        @if (! $filters && ! $build->board && substr_count($build->partNames(), ' and '))
+        @if (! $filters && ($step === 'board' || ! $build->board) && substr_count($build->partNames(), ' and '))
             No motherboard {{ $build->case ? 'for your case ' : '' }}was tested with the {{ $build->partNames() }} together. Take one of them out of the build or choose another.
         @else
             Nothing matches{{ $filters ? ' these filters' : '' }}.

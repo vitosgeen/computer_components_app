@@ -1,11 +1,25 @@
 {{-- The build drawn as a motherboard: each part sits in its own slot, the power supply and the case are below --}}
 <aside class="pcb" aria-label="Your build" data-live-part="build">
+    @php
+        $conflicts = $build->conflicts();
+    @endphp
+    @if ($conflicts)
+        <div class="pcb-warning">
+            <strong>These parts do not go together</strong>
+            <ul>
+                @foreach ($conflicts as $conflict)
+                    <li>{{ $conflict['text'] }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
     @foreach ($names as $slot => $name)
         @php
             $status = $build->status($slot);
             $title = $build->title($slot);
         @endphp
-        <div @class(['slot', "slot-$slot", 'is-filled' => $title, 'is-current' => $step === $slot])>
+        <div @class(['slot', "slot-$slot", 'is-filled' => $title, 'is-current' => $step === $slot,
+            'is-conflict' => in_array($slot, array_merge(...array_column($conflicts, 'slots')), true)])>
             <a class="slot-link" href="{{ $link(['step' => $slot]) }}" @if ($step === $slot) aria-current="step" @endif>
                 <span class="slot-name">@include(theme_path('frontend', 'partials.builder.icon')) {{ $name }}</span>
                 <span class="slot-part">{{ $title ?? (in_array($slot, \App\Services\Builder\Build::OPTIONAL, true) ? 'Optional' : 'Empty') }}</span>

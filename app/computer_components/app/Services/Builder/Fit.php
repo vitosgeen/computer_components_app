@@ -27,7 +27,7 @@ class Fit
     /** The same sizes as motherboards' pages call them. */
     private const ALIASES = ['Micro ATX' => 'Micro-ATX', 'Thin Mini-ITX' => 'Mini-ITX', 'CEB' => 'SSI CEB', 'EEB' => 'SSI EEB'];
 
-    /** @return list<array{state: string, label: string, text: string}> the checks of the part in the slot with the rest of the build */
+    /** @return list<array{state: string, label: string, text: string, slots: list<string>}> the checks of the part in the slot with the rest of the build */
     public static function checks(Build $build, string $slot): array
     {
         if (! isset(self::LIMITS[$slot]) || $build->$slot === null) {
@@ -45,7 +45,7 @@ class Fit
         foreach ($pairs as $pair => $check) {
             [$one, $other] = explode(' ', $pair);
             if (in_array($slot, [$one, $other], true) && $build->$one && $build->$other) {
-                array_push($checks, ...array_values($check()));
+                array_push($checks, ...array_map(fn (array $result) => $result + ['slots' => [$one, $other]], array_values($check())));
             }
         }
 
@@ -58,6 +58,15 @@ class Fit
         $states = array_column(self::checks($build, $slot), 'state');
 
         return collect([Build::MISMATCH, self::UNKNOWN, self::FITS])->first(fn (string $state) => in_array($state, $states, true));
+    }
+
+    /** The sizes of motherboards that go into the case, the largest first, as SQL to order by; null if the case states none. */
+    public static function largestFirst(string $column, PcCase $case): ?string
+    {
+        $sizes = collect(self::RANKS)->merge(collect(self::ALIASES)->map(fn (string $size) => self::RANKS[$size]))
+            ->filter(fn (int $rank, string $size) => self::boardSize($size, $case) === self::FITS);
+
+        return $sizes->isEmpty() ? null : "case $column ".$sizes->map(fn (int $rank, string $size) => "when '$size' then $rank")->join(' ').' else 0 end desc';
     }
 
     /** Whether a motherboard of this size goes into the case. */

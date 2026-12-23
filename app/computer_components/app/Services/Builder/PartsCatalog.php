@@ -407,6 +407,9 @@ class PartsCatalog
 
     private function page(string $slot, Builder $query, Build $build, ?int $page): LengthAwarePaginator
     {
+        if ($build->$slot && ! $query->getQuery()->orders) { // the chosen part is seen at once
+            $query->orderByRaw($query->getModel()->getQualifiedKeyName().' = ? desc', [$build->$slot->id]);
+        }
         $tables = collect($query->getQuery()->joins)->pluck('table');
         $linked = $tables->contains(fn ($table) => is_string($table) && str_ends_with($table, ' as l'));
         if ($slot === 'board') {
@@ -416,6 +419,9 @@ class PartsCatalog
             }
         } elseif ($build->board === null && in_array($slot, ['memory', 'storage'], true)) {
             $query->orderByDesc('boards_count');
+        }
+        if ($slot === 'board' && $build->case && ($order = Fit::largestFirst('motherboards.form_factor', $build->case))) {
+            $query->orderByRaw($order);
         }
         match ($slot) {
             'cpu' => $query->select('cpus.*', 'b.boards_count')->orderByDesc('b.boards_count')->orderBy('cpus.name'),

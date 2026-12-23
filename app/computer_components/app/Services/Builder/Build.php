@@ -42,6 +42,8 @@ class Build
 
     private ?array $otherCpuNotes = null;
 
+    private ?array $conflicts = null;
+
     public function __construct(
         public readonly ?Cpu $cpu = null,
         public readonly ?Motherboard $board = null,
@@ -105,10 +107,16 @@ class Build
         return array_diff(self::REQUIRED, array_keys($this->ids())) === [];
     }
 
-    /** Whether some parts do not go together. */
-    public function hasMismatch(): bool
+    /** @return list<array{slots: list<string>, text: string}> the parts that do not go together and why, each pair once */
+    public function conflicts(): array
     {
-        return in_array(self::MISMATCH, array_map($this->status(...), self::SLOTS), true);
+        return $this->conflicts ??= collect(self::OPTIONAL)->flatMap(fn (string $slot) => Fit::checks($this, $slot))
+            ->where('state', self::MISMATCH)
+            ->when($this->status('memory') === self::MISMATCH, fn ($all) => $all->prepend(['slots' => ['memory', 'board'],
+                'text' => "The memory is {$this->memory->type}, the motherboard takes ".implode(' or ', $this->memoryTypes()).'.']))
+            ->when($this->status('cpu') === self::MISMATCH, fn ($all) => $all->prepend(['slots' => ['cpu', 'board'],
+                'text' => "The processor is for socket {$this->cpu->socket}, the motherboard has {$this->board->socket}."]))
+            ->unique('text')->values()->all();
     }
 
     /** Whether no other part with a list is chosen: the build starts with this one. */
@@ -204,6 +212,7 @@ class Build
                     $this->cpu->socket === $this->board->socket => $this->hasCpuList() ? self::UNLISTED : self::NO_LIST,
                     // FM2 processors go into FM2+ boards, so another socket alone does not tell
                     ! $this->hasCpuList() && PartsCatalog::likelyCpus($this->board)->whereKey($this->cpu->id)->exists() => self::NO_LIST,
+                    ! $this->cpu->socket => self::NO_LIST,
                     default => self::MISMATCH,
                 },
             'memory' => $this->memory->type && $this->memoryTypes() && ! in_array($this->memory->type, $this->memoryTypes())

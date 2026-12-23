@@ -6,7 +6,7 @@
 
     $headings = ['cpu' => 'Choose a processor', 'board' => 'Choose a motherboard', 'memory' => 'Choose memory',
         'storage' => 'Choose a drive', 'gpu' => 'Choose a graphics card', 'psu' => 'Choose a power supply', 'case' => 'Choose a case',
-        'summary' => $build->hasMismatch() ? 'Some parts do not go together' : ($build->isComplete() ? 'Your build is ready' : 'Your build so far')];
+        'summary' => $build->conflicts() ? 'Some parts do not go together' : ($build->isComplete() ? 'Your build is ready' : 'Your build so far')];
     // the chosen parts that limit the choice of an optional one
     $limits = collect(Fit::LIMITS[$step] ?? [])->map(fn (string $slot) => $build->title($slot))->filter()->join(', ', ' and ');
     $plural = ['gpu' => 'graphics cards', 'psu' => 'power supplies', 'case' => 'cases'][$step] ?? '';
@@ -49,7 +49,7 @@
                 @elseif ($step === 'board')
                     {{ $build->partNames() ? ($showAll ? 'Motherboards that may take the ' : 'Motherboards whose manufacturer lists the ') . $build->partNames() . '.'
                         : 'Or start with the processor, memory or drive you have to see only the boards that take it.' }}
-                    {{ $build->case ? 'Boards too large for the ' . $build->title('case') . ' are left out.' : '' }}
+                    {{ $build->case ? 'Boards too large for the ' . $build->title('case') . ' are left out, the largest that fit come first.' : '' }}
                 @elseif ($limits)
                     {{ $showAll ? 'All ' . $plural . ', also those that do not go' : ucfirst($plural) . ' that go' }} with the {{ $limits }}.
                 @elseif ($step === 'gpu')
