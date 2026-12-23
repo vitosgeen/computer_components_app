@@ -43,6 +43,7 @@
 .budget-ranges .btn { padding-inline: 1.5rem; }
 
 .builds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
+.all-builds { margin: 1rem 0 0; font-weight: 600; }
 .build { position: relative; overflow: hidden; scroll-margin-top: 1rem; }
 .build:target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .build:hover { border-color: var(--accent); }

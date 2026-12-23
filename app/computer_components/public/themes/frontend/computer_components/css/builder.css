@@ -14,11 +14,9 @@
 .builder .notice { max-width: 70ch; padding: .75rem 1rem; border-left: 4px solid var(--warn); border-radius: .5rem; background: var(--warn-soft); }
 
 /* the board */
+.build-side { position: sticky; top: 1.5rem; align-self: start; display: flex; flex-direction: column; gap: .75rem; max-height: calc(100vh - 3rem); }
 .pcb {
-    position: sticky;
-    top: 1.5rem;
-    align-self: start;
-    max-height: calc(100vh - 3rem);
+    min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
     display: grid;
@@ -127,7 +125,7 @@ a.part-title:hover { color: var(--accent); text-decoration: underline; }
 
 @media (max-width: 62rem) {
     .builder { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding: 1rem 1rem 3rem; }
-    .pcb { position: static; max-height: none; }
+    .build-side { position: static; max-height: none; }
     .slot-cpu { min-height: 0; }
 }
 @media (max-width: 44rem) {

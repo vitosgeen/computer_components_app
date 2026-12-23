@@ -1,0 +1,37 @@
+@extends(theme_path('frontend', 'layouts.base'))
+
+@section('title', "$saved->title | BuildYourPC")
+
+@push('head')
+    <meta name="description" content="PC build: {{ implode(', ', array_column($saved->parts, 'name')) }}.">
+    <link rel="canonical" href="{{ $saved->url() }}">
+    <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
+    <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">
+    <link rel="stylesheet" href="{{ theme_asset('css/part.css') }}">
+    <link rel="stylesheet" href="{{ theme_asset('css/builds.css') }}">
+@endpush
+
+@section('content')
+<main class="wrap part-page post-page">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ route('builds.index') }}">Builds</a></nav>
+    @if (session('saved'))
+        <p class="post-saved" role="status">Your build is saved. Everyone can see it at this address.</p>
+    @endif
+    <h1>{{ $saved->title }}</h1>
+    <p class="lead-text"><time datetime="{{ $saved->created_at->toDateString() }}">{{ $saved->created_at->format('j F Y') }}</time></p>
+    @if ($saved->comment)
+        <p class="post-comment">{{ $saved->comment }}</p>
+    @endif
+    @include(theme_path('frontend', 'partials.builder.summary'), ['parts' => $saved->parts])
+    <div class="part-actions">
+        <a class="btn btn-primary" href="{{ route('builder', $build->ids() + ['step' => 'summary']) }}">Open in the builder</a>
+        @can('admin')
+            <form method="post" action="{{ route('builds.destroy', $saved->id) }}" onsubmit="return confirm('Delete this build for good?')">
+                @csrf
+                @method('delete')
+                <button class="btn btn-outline-primary" type="submit">Delete</button>
+            </form>
+        @endcan
+    </div>
+</main>
+@endsection

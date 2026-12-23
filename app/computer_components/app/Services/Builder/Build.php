@@ -107,6 +107,12 @@ class Build
         return array_diff(self::REQUIRED, array_keys($this->ids())) === [];
     }
 
+    /** Only a complete build whose parts go together becomes a post. */
+    public function canBeSaved(): bool
+    {
+        return $this->isComplete() && ! $this->conflicts();
+    }
+
     /** @return list<array{slots: list<string>, text: string}> the parts that do not go together and why, each pair once */
     public function conflicts(): array
     {

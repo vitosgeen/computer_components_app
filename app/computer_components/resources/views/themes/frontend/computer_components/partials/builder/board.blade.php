@@ -1,5 +1,6 @@
 {{-- The build drawn as a motherboard: each part sits in its own slot, the power supply and the case are below --}}
-<aside class="pcb" aria-label="Your build" data-live-part="build">
+<div class="build-side" data-live-part="build">
+<aside class="pcb" aria-label="Your build">
     @php
         $conflicts = $build->conflicts();
     @endphp
@@ -36,3 +37,7 @@
         <a class="pcb-summary" href="{{ $link(['step' => 'summary']) }}">View build</a>
     @endif
 </aside>
+@if ($build->canBeSaved())
+    <a class="btn btn-outline-primary" href="{{ route('builds.create', $build->ids()) }}">Save build</a>
+@endif
+</div>

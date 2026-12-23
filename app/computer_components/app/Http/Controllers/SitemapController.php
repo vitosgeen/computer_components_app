@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SavedBuild;
 use App\Services\Builder\Build;
 use App\Services\Builder\PartPage;
 use App\Services\Builder\PartsCatalog;
@@ -21,7 +22,10 @@ class SitemapController extends Controller
 
     public function sitemap(PartsCatalog $catalog, PartSections $sections): Response
     {
-        $urls = [route('home'), route('builder'), route('guides'), route('support')];
+        $urls = [route('home'), route('builder'), route('guides'), route('support'), route('builds.index')];
+        foreach (SavedBuild::orderBy('id')->get(['id', 'title']) as $saved) {
+            $urls[] = $saved->url();
+        }
         foreach (PartPage::KINDS as $slot) {
             $urls[] = PartSections::url($slot);
             foreach ($sections->of($slot) as $section) {

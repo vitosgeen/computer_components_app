@@ -1,0 +1,29 @@
+/* Builds saved by visitors: the list, one build and the form. */
+.posts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 1.1rem; margin: 1.5rem 0; padding: 0; list-style: none; }
+.post { position: relative; display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }
+.post:hover, .post:focus-within { border-color: var(--accent); }
+.post-photo { align-self: start; aspect-ratio: 1; overflow: hidden; border-radius: .5rem; background: var(--surface-soft); }
+.post-photo img { width: 100%; height: 100%; padding: .35rem; background: #fff; object-fit: contain; }
+.part-page .post h2 { margin: 0 0 .4rem; font-size: 1.125rem; line-height: 1.3; overflow-wrap: anywhere; }
+.post h2 a { color: inherit; text-decoration: none; }
+.post h2 a::after { content: ""; position: absolute; inset: 0; }
+.post-text ul { margin: 0 0 .5rem; padding: 0; font-size: .9375rem; list-style: none; }
+.post-text li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post time { color: var(--muted); font-size: .875rem; }
+
+.post-page h1 { margin-bottom: .35rem; }
+.post-page .summary { margin-top: 1.5rem; }
+.post-comment { max-width: 70ch; overflow-wrap: anywhere; white-space: pre-line; }
+.post-saved { max-width: 70ch; padding: .75rem 1rem; border-radius: .5rem; background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
+
+.post-new { display: grid; grid-template-columns: minmax(0, 34rem) minmax(0, 1fr); gap: 3rem; align-items: start; }
+.post-new form { display: grid; gap: 1.1rem; justify-items: start; }
+.post-new form > div { width: 100%; }
+.post-new label { margin-bottom: .3rem; font-weight: 600; }
+.post-new label span { color: var(--muted); font-weight: 400; }
+.post-error { margin: .3rem 0 0; color: var(--bad); }
+.post-trap { position: absolute; left: -100vw; }
+
+@media (max-width: 62rem) {
+    .post-new { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+}

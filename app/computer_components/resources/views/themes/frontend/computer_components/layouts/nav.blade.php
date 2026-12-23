@@ -13,6 +13,7 @@
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav">
                 <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('builder')]) href="{{ route('builder') }}" @if (request()->routeIs('builder')) aria-current="page" @endif>Builder</a></li>
+                <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('builds.*')]) href="{{ route('builds.index') }}" @if (request()->routeIs('builds.index')) aria-current="page" @endif>Builds</a></li>
                 @php($openKind = request()->routeIs('parts', 'part') ? request()->route('kind') : null)
                 <li class="nav-item dropdown">
                     <button @class(['nav-link dropdown-toggle', 'active' => $openKind]) type="button" data-bs-toggle="dropdown" aria-expanded="false">Parts</button>

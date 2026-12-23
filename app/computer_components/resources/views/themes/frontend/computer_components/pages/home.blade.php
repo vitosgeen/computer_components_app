@@ -82,6 +82,7 @@
                     </article>
                 @endforeach
             </div>
+            <p class="all-builds"><a href="{{ route('builds.index') }}">Builds from visitors</a></p>
         </section>
 
         <section class="reasons">

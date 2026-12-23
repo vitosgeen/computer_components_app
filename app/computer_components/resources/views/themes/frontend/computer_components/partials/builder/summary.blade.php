@@ -1,3 +1,4 @@
+{{-- The parts of $build in words. A saved build gives its $parts too: only those are shown, by name if the part is gone --}}
 @php($details = [
     'cpu' => $build->cpu ? [$build->cpu->socket, $build->cpu->cores ? $build->cpu->cores . ' cores' : null, $build->cpu->frequency, $build->cpu->tdp] : [],
     'board' => $build->board ? [$build->board->socket, $build->board->chipset, $build->board->form_factor, $build->board->memory_type] : [],
@@ -7,9 +8,8 @@
     'psu' => $build->psu ? [$build->psu->watts . ' W', $build->psu->efficiency ? '80 PLUS ' . $build->psu->efficiency : null, $build->psu->form_factor] : [],
     'case' => $build->case ? [$build->case->case_type] : [],
 ])
-<p class="lead-text">The address of this page holds the whole build. Copy it to save or share the build.</p>
 <dl class="summary">
-    @foreach ($names as $slot => $name)
+    @foreach (($parts ?? null) ? array_intersect_key($names, $parts) : $names as $slot => $name)
         <div class="summary-row">
             <dt>
                 @if ($build->$slot)
@@ -30,6 +30,9 @@
                     @if ($build->$slot->link)
                         <a href="{{ $build->$slot->link }}" rel="noopener noreferrer" target="_blank">Manufacturer's page</a>
                     @endif
+                @elseif ($parts ?? null)
+                    <span class="part-title">{{ $parts[$slot]['name'] }}</span>
+                    <span class="summary-details">It is no longer on the site.</span>
                 @else
                     <a href="{{ $link(['step' => $slot]) }}">Choose {{ $slot === 'storage' ? 'a drive' : ($slot === 'memory' ? 'memory' : 'a ' . strtolower($name)) }}</a>
                     @if (in_array($slot, \App\Services\Builder\Build::OPTIONAL, true))
@@ -40,4 +43,3 @@
         </div>
     @endforeach
 </dl>
-<a class="btn btn-outline-primary" href="{{ route('builder') }}">Start a new build</a>

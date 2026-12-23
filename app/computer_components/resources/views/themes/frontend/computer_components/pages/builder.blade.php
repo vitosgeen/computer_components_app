@@ -33,7 +33,9 @@
         <h1>{{ $headings[$step] }}</h1>
 
         @if ($step === 'summary')
-            @include(theme_path('frontend', 'partials.builder.summary'))
+            <p class="lead-text">The address of this page holds the whole build. Copy it to share the build{{ $build->canBeSaved() ? ', or save it to publish it in Builds' : '' }}.</p>
+            @include(theme_path('frontend', 'partials.builder.summary'), ['parts' => null])
+            <a class="btn btn-outline-primary" href="{{ route('builder') }}">Start a new build</a>
         @else
             <p class="lead-text">
                 @if ($step === 'cpu')
