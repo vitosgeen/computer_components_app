@@ -95,7 +95,7 @@ class GraphicsCardPagesTest extends TestCase
     {
         $this->get('/sitemap.xml')->assertOk()->assertSee(PartPage::url(GraphicsCard::first()))->assertSee(url('/graphics-cards/geforce-rtx-5070'))
             ->assertDontSee('hidden-card')->assertDontSee('no-specs');
-        $this->get('/builder')->assertOk()->assertSee('>Graphics cards</a>', false)->assertDontSee('step=gpu', false);
+        $this->get('/builder')->assertOk()->assertSee('href="'.url('/graphics-cards').'"', false)->assertDontSee('step=gpu', false);
         $this->get('/builder?step=gpu')->assertOk()->assertSee('Choose a processor');
     }
 

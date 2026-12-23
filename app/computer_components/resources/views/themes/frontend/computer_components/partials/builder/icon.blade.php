@@ -1,4 +1,4 @@
-{{-- Outline of a kind of part: $slot is cpu, board, memory, storage or gpu --}}
+{{-- Outline of a kind of part: $slot is cpu, board, memory, storage, gpu, psu or case --}}
 <svg class="part-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     @switch($slot)
         @case('cpu')
@@ -20,6 +20,13 @@
         @case('gpu')
             <path d="M2 4v16M2 6.5h18.5A1.5 1.5 0 0 1 22 8v7a1.5 1.5 0 0 1-1.5 1.5H2M6 16.5v2.5h8v-2.5"/>
             <circle cx="8.5" cy="11.5" r="2.75"/><circle cx="16" cy="11.5" r="2.75"/>
+            @break
+        @case('psu')
+            <rect x="2.5" y="5" width="19" height="14" rx="1.5"/><circle cx="9.5" cy="12" r="4.25"/><circle cx="9.5" cy="12" r="1"/>
+            <path d="M17 9v2.5M17 14v1.5"/>
+            @break
+        @case('case')
+            <rect x="5" y="2" width="14" height="20" rx="1.5"/><circle cx="12" cy="14.5" r="3.75"/><path d="M8.5 5.5h7M8.5 8h3"/>
             @break
     @endswitch
 </svg>

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cpu;
-use App\Models\GraphicsCard;
 use App\Models\Memory;
 use App\Models\Motherboard;
 use App\Models\StorageDevice;
@@ -15,10 +14,13 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** Lists of parts and a page for each part, with the parts it was tested with or, for a graphics card, its like. */
+/** Lists of parts and a page for each part, with the parts it was tested with or, for the other kinds, parts like it. */
 class PartController extends Controller
 {
     private const ROWS = 10;
+
+    /** Kinds that are not on motherboards' lists => the value that parts like each other share: filter => column. */
+    private const ALIKE = ['gpu' => ['gpu' => 'gpu'], 'psu' => ['watts' => 'watts'], 'case' => ['maker' => 'manufacturer_id']];
 
     /** All parts of a kind, or a section of them such as /motherboards/am5. */
     public function index(Request $request, PartsCatalog $catalog, PartSections $sections, string $kind, ?string $section = null): View|RedirectResponse
@@ -50,7 +52,11 @@ class PartController extends Controller
             'build' => $build,
             'section' => $section,
             'sections' => $sections->of($slot),
-            'heading' => $section ? "$section->name ".PartPage::plural($kind) : ucfirst(PartPage::plural($kind)),
+            'heading' => match (true) {
+                $section === null => ucfirst(PartPage::plural($kind)),
+                $section->filter === 'fits' => "Cases for $section->name motherboards",
+                default => "$section->name ".PartPage::plural($kind),
+            },
             'about' => $sections->about($slot, $section, $plain ? $list['parts']->total() : ($section->count ?? $catalog->query($slot, $build)->count())),
             'twin' => $twin ? [$other, $twin] : null,
             'indexed' => ! $asked && ($input['sort'] ?? '') === '',
@@ -76,7 +82,7 @@ class PartController extends Controller
             'cpu' => Cpu::query(),
             'memory' => Memory::query(),
             'storage' => StorageDevice::query(),
-            'gpu' => GraphicsCard::pickable()->with('manufacturer'),
+            default => $catalog->query($slot, new Build),
         };
         $part = $part->findOrFail((int) $slug);
         $buildable = in_array($slot, Build::SLOTS, true);
@@ -88,9 +94,9 @@ class PartController extends Controller
         return view(theme_path('frontend', 'pages.part'), [
             'slot' => $slot,
             'part' => $part,
-            'section' => $sections->matching($slot, match ($slot) {
-                'memory' => ['type' => $part->type],
-                'gpu' => ['gpu' => $part->gpu],
+            'section' => $sections->matching($slot, match (true) {
+                isset(self::ALIKE[$slot]) => array_map(fn (string $column) => (string) $part->$column, self::ALIKE[$slot]),
+                $slot === 'memory' => ['type' => $part->type],
                 default => ['socket' => $part->socket],
             }),
             'buildable' => $buildable,
@@ -102,10 +108,12 @@ class PartController extends Controller
     /** @return array<string, array{parts: iterable, total: int, chipsets?: iterable}> the first parts it was tested with, by slot */
     private function lists(PartsCatalog $catalog, string $slot, $part): array
     {
-        if ($slot === 'gpu') {
-            $like = $catalog->query('gpu', new Build)->where('gpu', $part->gpu)->whereKeyNot($part->id);
+        if (isset(self::ALIKE[$slot])) {
+            $column = current(self::ALIKE[$slot]);
+            $like = $catalog->query($slot, new Build)->where($column, $part->$column)->whereKeyNot($part->id);
 
-            return ['gpu' => ['total' => $like->count(), 'parts' => $like->orderByRaw('length_mm is null')->orderBy('length_mm')->orderBy('name')->limit(self::ROWS)->get()]];
+            return [$slot => ['total' => $like->count(), 'parts' => $like->when($slot !== 'case', fn ($query) => $query->orderByRaw('length_mm is null')->orderBy('length_mm'))
+                ->orderBy('name')->limit(self::ROWS)->get()]];
         }
         $alone = new Build(...[$slot => $part]);
         if ($slot !== 'board') {

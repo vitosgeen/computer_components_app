@@ -12,10 +12,10 @@ class PartSections
 {
     /** Filters of PartsCatalog whose values have pages. */
     private const FILTERS = ['board' => ['socket', 'chipset', 'maker'], 'cpu' => ['socket'], 'memory' => ['type'], 'storage' => [],
-        'gpu' => ['gpu', 'maker', 'brand']];
+        'gpu' => ['gpu', 'maker', 'brand'], 'psu' => ['watts', 'efficiency', 'maker'], 'case' => ['fits', 'maker', 'type']];
 
-    /** An address that starts with a digit is that of a part, so the 970 chipset has no page. */
-    public const SLUG = '[A-Za-z][A-Za-z0-9-]*';
+    /** An address that starts with a number is that of a part, so the 970 chipset has no page; "750w" is not a number. */
+    public const SLUG = '(?:[A-Za-z][A-Za-z0-9-]*|[0-9]+[Ww])';
 
     /** A page with fewer parts would say nothing. */
     private const FEWEST = 3;
@@ -53,16 +53,35 @@ class PartSections
     {
         return $this->sections["$slot $filter"] ??= value(function () use ($slot, $filter) {
             $column = PartsCatalog::FILTERS[$slot][$filter];
+            if ($filter === 'fits') {
+                return $this->byBoardSize($column);
+            }
             $counts = $this->catalog->query($slot, new Build)->setEagerLoads([])->toBase()->whereNotNull($column)
                 ->groupBy($column)->select("$column as value")->selectRaw('count(*) as parts')->having('parts', '>=', self::FEWEST)
                 ->orderByDesc('parts')->orderBy('value')->pluck('parts', 'value');
             $names = $filter === 'maker' ? Manufacturer::pluck('name', 'id') : null;
 
             return $counts->map(fn ($count, $value) => (object) [
-                'slug' => self::slug($name = (string) ($names[$value] ?? $value)),
-                'filter' => $filter, 'value' => (string) $value, 'name' => $name, 'count' => (int) $count,
+                'slug' => self::slug(($names[$value] ?? $value).($filter === 'watts' ? 'w' : '')),
+                'filter' => $filter, 'value' => (string) $value, 'count' => (int) $count,
+                'name' => match ($filter) {
+                    'watts' => $value.'W',
+                    'efficiency' => "80 PLUS $value",
+                    default => (string) ($names[$value] ?? $value),
+                },
             ])->filter(fn (object $section) => preg_match('/^'.self::SLUG.'$/', $section->slug))->values();
         });
+    }
+
+    /** A case is in the section of every size that it takes. */
+    private function byBoardSize(string $column): Collection
+    {
+        return $this->catalog->forSlot('case', new Build, [], page: 1)['options']['fits']->map(function (string $size) use ($column) {
+            $cases = $this->catalog->query('case', new Build);
+            PartsCatalog::narrow($cases, 'fits', $column, $size);
+
+            return (object) ['slug' => self::slug($size), 'filter' => 'fits', 'value' => $size, 'name' => $size, 'count' => $cases->count()];
+        })->where('count', '>=', self::FEWEST)->values();
     }
 
     public static function url(string $slot, ?object $section = null, array $query = []): string
@@ -92,6 +111,18 @@ class PartSections
                     'brand' => " with $section->name chips",
                     'gpu' => " with the $section->name chip",
                 }.', with their size, power connectors and the power supply that the manufacturer recommends.',
+                'psu' => "$number power supplies".match ($section?->filter) {
+                    null => '',
+                    'maker' => " from $section->name",
+                    'watts' => " of $section->name",
+                    'efficiency' => " with the $section->name certificate",
+                }.', with their efficiency, length and connectors.',
+                'case' => "$number cases".match ($section?->filter) {
+                    null => '',
+                    'maker' => " from $section->name",
+                    'fits' => " that take $section->name motherboards",
+                    'type' => " of the $section->name size",
+                }.', with the longest graphics card, the tallest cooler and the largest radiator that fit.',
             };
         }
         $has = fn (string $column) => Motherboard::pickable()->where(PartsCatalog::FILTERS['board'][$section->filter], $section->value)

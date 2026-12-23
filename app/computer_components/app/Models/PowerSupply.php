@@ -2,17 +2,21 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PowerSupply extends Model
 {
+    use HasPage;
+
     protected $guarded = ['id'];
 
     protected $casts = ['length_mm' => 'float'];
 
-    public function manufacturer(): BelongsTo
+    /** Power supplies that are shown: those whose power is known. */
+    public function scopePickable(Builder $query): void
     {
-        return $this->belongsTo(Manufacturer::class);
+        $query->whereNotNull('power_supplies.watts')
+            ->whereNotIn('power_supplies.manufacturer_id', Manufacturer::hidden()->select('id'));
     }
 }

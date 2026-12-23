@@ -6,6 +6,8 @@ use App\Models\Cpu;
 use App\Models\GraphicsCard;
 use App\Models\Memory;
 use App\Models\Motherboard;
+use App\Models\PcCase;
+use App\Models\PowerSupply;
 use App\Models\StorageDevice;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -15,7 +17,7 @@ class PartPage
 {
     /** First part of the address => kind of part; those in Build::SLOTS can be put in a build. */
     public const KINDS = ['motherboards' => 'board', 'processors' => 'cpu', 'memory' => 'memory', 'drives' => 'storage',
-        'graphics-cards' => 'gpu'];
+        'graphics-cards' => 'gpu', 'power-supplies' => 'psu', 'cases' => 'case'];
 
     /** "graphics cards", as in a heading or the menu */
     public static function plural(string $kind): string
@@ -26,10 +28,10 @@ class PartPage
     public static function name(Model $part): string
     {
         [$maker, $title] = match (true) {
-            $part instanceof Motherboard, $part instanceof GraphicsCard => [$part->manufacturer->name, $part->title],
             $part instanceof Cpu => [$part->brand, $part->name],
             $part instanceof Memory => [$part->vendor, $part->part_number],
             $part instanceof StorageDevice => [$part->vendor, $part->model],
+            default => [$part->manufacturer->name, $part->title],
         };
 
         return Str::startsWith(mb_strtolower($title), mb_strtolower($maker)) ? $title : "$maker $title";
@@ -50,6 +52,8 @@ class PartPage
             $part instanceof Memory => 'memory',
             $part instanceof StorageDevice => 'storage',
             $part instanceof GraphicsCard => 'gpu',
+            $part instanceof PowerSupply => 'psu',
+            $part instanceof PcCase => 'case',
         };
 
         return route('part', ['kind' => array_search($slot, self::KINDS, true), 'part' => self::slug($part)] + $build);
@@ -109,17 +113,80 @@ class PartPage
                 'Power draw' => $part->tdp_w ? "$part->tdp_w W" : null,
                 'Bus' => $part->bus,
             ],
+            $part instanceof PowerSupply => [
+                'Power' => self::unit($part->watts, 'W'),
+                'Efficiency' => $part->efficiency ? "80 PLUS $part->efficiency" : null,
+                'Format' => $part->form_factor,
+                'ATX version' => $part->atx_version,
+                'Cables' => ['full' => 'Detachable', 'semi' => 'Partly detachable', 'no' => 'Fixed'][$part->modular] ?? null,
+                'Length' => self::unit($part->length_mm),
+                'Graphics card, 16-pin' => $part->pcie_16pin && $part->pcie_16pin_w ? "$part->pcie_16pin, up to $part->pcie_16pin_w W" : self::count($part->pcie_16pin),
+                'Graphics card, 8-pin' => self::count($part->pcie_8pin),
+                'Processor' => self::count($part->cpu_connectors),
+                'SATA' => self::count($part->sata),
+                'Molex' => self::count($part->molex),
+            ],
+            $part instanceof PcCase => [
+                'Type' => $part->case_type,
+                'Motherboards' => $part->motherboards,
+                'Longest graphics card' => self::limit($part, $part->max_gpu_mm),
+                'Tallest processor cooler' => self::limit($part, $part->max_cooler_mm),
+                'Longest power supply' => self::unit($part->max_psu_mm),
+                'Power supply format' => $part->psu_form_factor,
+                // "front 360, top 280"
+                'Largest radiators' => $part->radiators === 'none' ? 'None' : ucfirst((string) preg_replace('/\d+/', '$0 mm', (string) $part->radiators)),
+                'Expansion slots' => $part->expansion_slots,
+                '3.5″ drives' => self::count($part->bays_35),
+                'Size' => $part->size_mm ? str_replace(' x ', ' × ', $part->size_mm).' mm' : null,
+            ],
         };
 
         return array_filter(array_map(fn ($value) => trim((string) $value), $specs), fn ($value) => ! in_array(strtoupper($value), ['', '-', 'N/A', 'NA'], true));
     }
 
-    /** @return array<int, ?string> cells of a table, in the order of PartsCatalog::columns() */
-    public static function gpuCells(GraphicsCard $card): array
+    /** @return list<int|string|null> cells of a table of graphics cards, power supplies or cases, in the order of PartsCatalog::columns() */
+    public static function cells(Model $part): array
     {
-        $unit = fn (int|float|null $value, string $unit) => $value ? "$value $unit" : null;
+        return match (true) {
+            $part instanceof GraphicsCard => [$part->gpu, self::unit($part->memory_gb, 'GB'), self::unit($part->length_mm), self::unit($part->thickness_mm), self::unit($part->psu_w, 'W')],
+            $part instanceof PowerSupply => [self::unit($part->watts, 'W'), $part->efficiency, $part->form_factor, self::unit($part->length_mm), self::cardConnectors($part)],
+            $part instanceof PcCase => [self::largestBoard($part), self::limit($part, $part->max_gpu_mm), self::limit($part, $part->max_cooler_mm),
+                $part->max_radiator_mm === 0 ? 'None' : self::unit($part->max_radiator_mm)],
+        };
+    }
 
-        return [$card->gpu, $unit($card->memory_gb, 'GB'), $unit($card->length_mm, 'mm'), $unit($card->thickness_mm, 'mm'), $unit($card->psu_w, 'W')];
+    private static function count(?int $number): ?string
+    {
+        return $number === 0 ? 'None' : $number;
+    }
+
+    private static function unit(int|float|null $value, string $unit = 'mm'): ?string
+    {
+        return $value ? "$value $unit" : null;
+    }
+
+    private static function limit(PcCase $case, ?float $value): ?string
+    {
+        return self::unit($value) ?? ($case->isOpen() ? 'No limit' : null);
+    }
+
+    /** "Up to E-ATX": the sizes are stored from the largest to the smallest. */
+    private static function largestBoard(PcCase $case): ?string
+    {
+        $sizes = explode(', ', (string) $case->motherboards);
+
+        return count($sizes) > 1 ? "Up to $sizes[0]" : $case->motherboards;
+    }
+
+    /** "1 × 16-pin, 4 × 8-pin" */
+    private static function cardConnectors(PowerSupply $supply): ?string
+    {
+        $connectors = implode(', ', array_filter([
+            $supply->pcie_16pin ? "$supply->pcie_16pin × 16-pin" : null,
+            $supply->pcie_8pin ? "$supply->pcie_8pin × 8-pin" : null,
+        ]));
+
+        return $connectors ?: ($supply->pcie_16pin === 0 && $supply->pcie_8pin === 0 ? 'None' : null);
     }
 
     /** The BIOS version a processor needs; null if any will do or it is not known. */

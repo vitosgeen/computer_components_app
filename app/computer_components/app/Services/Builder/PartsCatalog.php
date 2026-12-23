@@ -6,6 +6,8 @@ use App\Models\Cpu;
 use App\Models\GraphicsCard;
 use App\Models\Memory;
 use App\Models\Motherboard;
+use App\Models\PcCase;
+use App\Models\PowerSupply;
 use App\Models\StorageDevice;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,7 +27,7 @@ class PartsCatalog
     private const PER_PAGE = 30;
 
     public const NAMES = ['cpu' => 'Processor', 'board' => 'Motherboard', 'memory' => 'Memory', 'storage' => 'Storage',
-        'gpu' => 'Graphics card'];
+        'gpu' => 'Graphics card', 'psu' => 'Power supply', 'case' => 'Case'];
 
     /** Filters by slot: name in the URL => column. */
     public const FILTERS = [
@@ -36,7 +38,13 @@ class PartsCatalog
         'storage' => ['vendor' => 'storage_devices.vendor', 'type' => 'storage_devices.type'],
         'gpu' => ['brand' => 'graphics_cards.brand', 'gpu' => 'graphics_cards.gpu', 'maker' => 'graphics_cards.manufacturer_id',
             'vram' => 'graphics_cards.memory_gb'],
+        'psu' => ['watts' => 'power_supplies.watts', 'efficiency' => 'power_supplies.efficiency', 'maker' => 'power_supplies.manufacturer_id',
+            'format' => 'power_supplies.form_factor'],
+        'case' => ['fits' => 'pc_cases.motherboards', 'maker' => 'pc_cases.manufacturer_id', 'type' => 'pc_cases.case_type'],
     ];
+
+    /** Sizes of motherboards to choose a case by, the largest first. */
+    private const BOARD_SIZES = ['E-ATX', 'ATX', 'Micro-ATX', 'Mini-ITX'];
 
     /** Manufacturers' lists: table and id of the part. */
     private const LISTS = [
@@ -51,6 +59,8 @@ class PartsCatalog
         'memory' => ['memories.vendor', 'memories.part_number'],
         'storage' => ['storage_devices.vendor', 'storage_devices.model'],
         'gpu' => ['graphics_cards.name', 'graphics_cards.model', 'graphics_cards.gpu'],
+        'psu' => ['power_supplies.name', 'power_supplies.model'],
+        'case' => ['pc_cases.name', 'pc_cases.model'],
     ];
 
     /**
@@ -98,6 +108,21 @@ class PartsCatalog
             'thickness' => ['asc', ['graphics_cards.thickness_mm']],
             'psu' => ['asc', ['graphics_cards.psu_w']],
         ],
+        'psu' => [
+            'name' => ['asc', ['(select m.name from manufacturers m where m.id = power_supplies.manufacturer_id)', 'power_supplies.name']],
+            'watts' => ['asc', ['power_supplies.watts']],
+            'efficiency' => ['desc', ["case power_supplies.efficiency when 'Titanium' then 6 when 'Platinum' then 5 when 'Gold' then 4 when 'Silver' then 3 when 'Bronze' then 2 when 'Standard' then 1 end"]],
+            'format' => ['asc', ['power_supplies.form_factor']],
+            'length' => ['asc', ['power_supplies.length_mm']],
+        ],
+        'case' => [
+            'name' => ['asc', ['(select m.name from manufacturers m where m.id = pc_cases.manufacturer_id)', 'pc_cases.name']],
+            // the largest size is stored first
+            'fits' => ['desc', ["case when pc_cases.motherboards like 'E-ATX%' then 4 when pc_cases.motherboards like 'ATX%' then 3 when pc_cases.motherboards like 'Micro-ATX%' then 2 when pc_cases.motherboards is not null then 1 end"]],
+            'length' => ['desc', ['pc_cases.max_gpu_mm']],
+            'cooler' => ['desc', ['pc_cases.max_cooler_mm']],
+            'radiator' => ['desc', ['pc_cases.max_radiator_mm']],
+        ],
     ];
 
     /**
@@ -123,7 +148,7 @@ class PartsCatalog
                 unset($filters[$name]);
             } else {
                 $filters[$name] = (string) $value;
-                $query->where($column, $value);
+                self::narrow($query, $name, $column, $value);
             }
         }
         $this->search($query, self::SEARCH[$slot], $filters['q'] ?? '');
@@ -145,6 +170,8 @@ class PartsCatalog
             'memory' => $this->memories($build),
             'storage' => $this->storage($build),
             'gpu' => GraphicsCard::pickable()->with('manufacturer'),
+            'psu' => PowerSupply::pickable()->with('manufacturer'),
+            'case' => PcCase::pickable()->with('manufacturer'),
         };
     }
 
@@ -157,6 +184,8 @@ class PartsCatalog
             'memory' => ['size' => 'Size', 'type' => 'Type', 'speed' => 'Speed', 'timing' => 'Timings'] + ($build->startsWith('memory') ? ['boards' => 'Boards'] : []),
             'storage' => ['type' => 'Type', 'interface' => 'Interface', 'size' => 'Capacity'] + ($build->startsWith('storage') ? ['boards' => 'Boards'] : []),
             'gpu' => ['chip' => 'Chip', 'vram' => 'Memory', 'length' => 'Length', 'thickness' => 'Thickness', 'psu' => 'Power supply'],
+            'psu' => ['watts' => 'Power', 'efficiency' => '80 PLUS', 'format' => 'Format', 'length' => 'Length', 'plugs' => 'For graphics cards'],
+            'case' => ['fits' => 'Motherboard', 'length' => 'Graphics card', 'cooler' => 'Cooler', 'radiator' => 'Radiator'],
             default => [],
         };
     }
@@ -297,6 +326,13 @@ class PartsCatalog
             ->where('storage_devices.type', 'like', '%SATA%')->orWhere('storage_devices.interface', 'like', '%SATA%'));
     }
 
+    /** Leaves the parts with the value of a filter. A case has a list of the motherboards that fit: "ATX, Micro-ATX, Mini-ITX". */
+    public static function narrow(Builder $query, string $name, string $column, string|int $value): void
+    {
+        $name !== 'fits' ? $query->where($column, $value) : $query->where(fn (Builder $query) => $query->where($column, $value)
+            ->orWhere($column, 'like', "$value, %")->orWhere($column, 'like', "%, $value, %")->orWhere($column, 'like', "%, $value"));
+    }
+
     private function options(Builder $query, string $name, string $column): Collection
     {
         $query = $query->clone()->setEagerLoads([])->whereNotNull($column)->distinct();
@@ -304,6 +340,9 @@ class PartsCatalog
             return $query->join('manufacturers as m', 'm.id', '=', $column)->orderBy('m.name')->pluck('m.name', 'm.id');
         }
         $values = $query->toBase()->orderBy($column)->pluck($column);
+        if ($name === 'fits') {
+            $values = collect(self::BOARD_SIZES)->intersect($values->flatMap(fn ($sizes) => explode(', ', $sizes)));
+        }
         if ($name === 'vram') {
             $values = $values->map(fn ($gb) => (string) (float) $gb); // "16", not "16.00"
         }
@@ -359,6 +398,9 @@ class PartsCatalog
             // the newest and the strongest first
             'gpu' => $query->select('graphics_cards.*')->orderByDesc('graphics_cards.bus')->orderByDesc('graphics_cards.memory_gb')
                 ->orderByDesc('graphics_cards.psu_w')->orderBy('graphics_cards.name'),
+            'psu' => $query->select('power_supplies.*')->orderByDesc('power_supplies.watts')->orderBy('power_supplies.name'),
+            // the roomiest first
+            'case' => $query->select('pc_cases.*')->orderByDesc('pc_cases.max_radiator_mm')->orderByDesc('pc_cases.max_gpu_mm')->orderBy('pc_cases.name'),
         };
 
         return $query->orderBy($query->getModel()->getQualifiedKeyName())->paginate(self::PER_PAGE, page: $page)->withQueryString();

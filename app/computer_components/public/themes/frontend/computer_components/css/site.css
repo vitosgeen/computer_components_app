@@ -47,6 +47,10 @@ a:hover { color: var(--accent); }
 .topbar .nav-link { padding: 1.1rem 0; border-block: 3px solid transparent; color: var(--ink); font-weight: 500; line-height: 1.4; }
 .topbar .nav-link:hover { color: var(--accent); }
 .topbar .nav-link.active { border-bottom-color: var(--accent); color: var(--ink); }
+button.nav-link { background: none; }
+.topbar .dropdown-menu { --bs-dropdown-bg: var(--surface); --bs-dropdown-border-color: var(--line); --bs-dropdown-link-color: var(--ink); --bs-dropdown-link-hover-color: var(--ink); --bs-dropdown-link-hover-bg: var(--accent-soft); --bs-dropdown-link-active-color: var(--accent); --bs-dropdown-link-active-bg: transparent; --bs-dropdown-item-padding-y: .55rem; margin-top: 0; }
+.topbar .dropdown-item { display: flex; align-items: center; gap: .75rem; font-weight: 500; }
+.topbar .part-icon { flex: none; width: 1.4rem; height: 1.4rem; }
 .topbar-actions { display: flex; align-items: center; gap: .75rem; margin-left: 1.6rem; }
 .theme-toggle, .navbar-toggler { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border: 1px solid var(--line); border-radius: .5rem; background: none; color: var(--ink); }
 .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
@@ -67,7 +71,7 @@ a:hover { color: var(--accent); }
 .status-note { color: var(--muted); }
 .article .status { display: block; font-size: 1rem; }
 
-@media (max-width: 1199.98px) {
+@media (max-width: 991.98px) {
     .topbar .navbar-nav { gap: 0; }
     .topbar .nav-link { padding: .6rem 0; }
     .topbar .nav-link.active { border-color: transparent; color: var(--accent); }
