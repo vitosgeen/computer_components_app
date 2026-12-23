@@ -2,6 +2,7 @@
 
 namespace App\Services\Builder;
 
+use App\Models\Cooler;
 use App\Models\Cpu;
 use App\Models\GraphicsCard;
 use App\Models\Memory;
@@ -17,7 +18,7 @@ class PartPage
 {
     /** First part of the address => kind of part, as in Build::SLOTS. */
     public const KINDS = ['motherboards' => 'board', 'processors' => 'cpu', 'memory' => 'memory', 'drives' => 'storage',
-        'graphics-cards' => 'gpu', 'power-supplies' => 'psu', 'cases' => 'case'];
+        'coolers' => 'cooler', 'graphics-cards' => 'gpu', 'power-supplies' => 'psu', 'cases' => 'case'];
 
     /** "graphics cards", as in a heading or the menu */
     public static function plural(string $kind): string
@@ -51,6 +52,7 @@ class PartPage
             $part instanceof Cpu => 'cpu',
             $part instanceof Memory => 'memory',
             $part instanceof StorageDevice => 'storage',
+            $part instanceof Cooler => 'cooler',
             $part instanceof GraphicsCard => 'gpu',
             $part instanceof PowerSupply => 'psu',
             $part instanceof PcCase => 'case',
@@ -94,6 +96,15 @@ class PartPage
                 'Type' => $part->type,
                 'Interface' => $part->interface,
                 'Capacity' => $part->size,
+            ],
+            $part instanceof Cooler => [
+                'Type' => ucfirst((string) $part->cooler_type),
+                'Radiator' => self::unit($part->radiator_mm),
+                'Radiator size' => $part->radiator_size_mm ? str_replace(' x ', ' × ', $part->radiator_size_mm).' mm' : null,
+                'Height' => self::unit($part->height_mm),
+                'Fans' => $part->fans,
+                'Noise' => $part->noise_db ? "Up to $part->noise_db dB" : null,
+                'Sockets' => $part->sockets,
             ],
             $part instanceof GraphicsCard => [
                 'Chip' => $part->gpu,
@@ -144,15 +155,22 @@ class PartPage
         return array_filter(array_map(fn ($value) => trim((string) $value), $specs), fn ($value) => ! in_array(strtoupper($value), ['', '-', 'N/A', 'NA'], true));
     }
 
-    /** @return list<int|string|null> cells of a table of graphics cards, power supplies or cases, in the order of PartsCatalog::columns() */
+    /** @return list<int|string|null> cells of a table of coolers, graphics cards, power supplies or cases, in the order of PartsCatalog::columns() */
     public static function cells(Model $part): array
     {
         return match (true) {
+            $part instanceof Cooler => [ucfirst((string) $part->cooler_type), self::coolerSize($part), $part->fans, self::unit($part->noise_db, 'dB')],
             $part instanceof GraphicsCard => [$part->gpu, self::unit($part->memory_gb, 'GB'), self::unit($part->length_mm), self::unit($part->thickness_mm), self::unit($part->psu_w, 'W')],
             $part instanceof PowerSupply => [self::unit($part->watts, 'W'), $part->efficiency, $part->form_factor, self::unit($part->length_mm), self::cardConnectors($part)],
             $part instanceof PcCase => [self::largestBoard($part), self::limit($part, $part->max_gpu_mm), self::limit($part, $part->max_cooler_mm),
                 $part->max_radiator_mm === 0 ? 'None' : self::unit($part->max_radiator_mm)],
         };
+    }
+
+    /** "360 mm radiator" or "155 mm tall" */
+    public static function coolerSize(Cooler $cooler): ?string
+    {
+        return self::unit($cooler->radiator_mm, 'mm radiator') ?? self::unit($cooler->height_mm, 'mm tall');
     }
 
     private static function count(?int $number): ?string

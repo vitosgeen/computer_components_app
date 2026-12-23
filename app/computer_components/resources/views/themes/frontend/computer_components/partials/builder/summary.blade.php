@@ -4,6 +4,7 @@
     'board' => $build->board ? [$build->board->socket, $build->board->chipset, $build->board->form_factor, $build->board->memory_type] : [],
     'memory' => $build->memory ? [$build->memory->part_number, $build->memory->type, $build->memory->speed] : [],
     'storage' => $build->storage ? [$build->storage->type, $build->storage->interface, $build->storage->size] : [],
+    'cooler' => $build->cooler ? [ucfirst((string) $build->cooler->cooler_type), \App\Services\Builder\PartPage::coolerSize($build->cooler)] : [],
     'gpu' => $build->gpu ? [$build->gpu->gpu, $build->gpu->memory_gb ? (float) $build->gpu->memory_gb . ' GB' : null] : [],
     'psu' => $build->psu ? [$build->psu->watts . ' W', $build->psu->efficiency ? '80 PLUS ' . $build->psu->efficiency : null, $build->psu->form_factor] : [],
     'case' => $build->case ? [$build->case->case_type] : [],

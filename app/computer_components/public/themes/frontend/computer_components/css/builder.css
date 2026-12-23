@@ -52,13 +52,14 @@
 .slot-memory { order: 2; background-image: linear-gradient(90deg, transparent 0 calc(100% - 13px), var(--line) 0 calc(100% - 9px), transparent 0 calc(100% - 5px), var(--line) 0 calc(100% - 1px), transparent 0); }
 .slot-memory .slot-link { padding-right: 1.4rem; }
 .slot-memory .slot-remove { right: 1rem; }
-.slot-storage { order: 3; grid-column: 1 / -1; }
+.slot-cooler { order: 3; grid-column: 1 / -1; }
+.slot-storage { order: 4; grid-column: 1 / -1; }
 .slot-storage::after { content: ""; position: absolute; right: -1px; bottom: .6rem; width: 6px; height: .8rem; border: 1px solid var(--line); border-right-color: var(--surface); border-radius: 6px 0 0 6px; background: var(--surface); }
 /* a long card in its slot; the power supply and the case are not on the board */
-.slot-gpu { order: 4; grid-column: 1 / -1; border-bottom-width: 4px; }
-.slot-psu { order: 5; }
-.slot-case { order: 6; }
-.pcb-summary { order: 7; grid-column: 1 / -1; padding: .55rem; border-radius: .5rem; background: var(--accent-fill); color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
+.slot-gpu { order: 5; grid-column: 1 / -1; border-bottom-width: 4px; }
+.slot-psu { order: 6; }
+.slot-case { order: 7; }
+.pcb-summary { order: 8; grid-column: 1 / -1; padding: .55rem; border-radius: .5rem; background: var(--accent-fill); color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
 .pcb-summary:hover { background: var(--accent-fill-hover); color: #fff; }
 
 
@@ -84,7 +85,7 @@
 [aria-sort="ascending"] .up, [aria-sort="descending"] .down { fill: var(--accent); opacity: 1; }
 [aria-sort="ascending"] .down, [aria-sort="descending"] .up { opacity: 0; }
 .parts tbody th { font-weight: 400; }
-.parts-board td, .parts-gpu td, .parts-psu td, .parts-case td { white-space: nowrap; }
+.parts-board td, .parts-cooler td, .parts-gpu td, .parts-psu td, .parts-case td { white-space: nowrap; }
 .parts .is-chosen { background: var(--accent-soft); }
 .part { display: flex; align-items: center; gap: 1rem; }
 /* the manufacturer's mark is seen until the photo is loaded; without scripts the photo lies over it at once */
@@ -104,7 +105,7 @@ a.part-title:hover { color: var(--accent); text-decoration: underline; }
 
 /* beside the build there is less room for the names */
 @media (min-width: 44.01rem) {
-    .builder .parts-gpu tbody th, .builder .parts-psu tbody th, .builder .parts-case tbody th { min-width: 15.5rem; }
+    .builder :is(.parts-cooler, .parts-gpu, .parts-psu, .parts-case) tbody th { min-width: 15.5rem; }
     .builder .parts-gpu td:nth-child(2), .builder .parts-psu td:nth-child(6) { white-space: normal; }
 }
 @media (min-width: 44.01rem) and (max-width: 77rem) {
@@ -112,8 +113,8 @@ a.part-title:hover { color: var(--accent); text-decoration: underline; }
     /* what the name or the page of the part tells */
     .builder .parts-gpu :is(th, td):is(:nth-child(2), :nth-child(5)) { display: none; }
     .builder :is(.parts-psu, .parts-case) :is(th, td):nth-child(4) { display: none; }
-    .builder .parts-gpu tbody th, .builder .parts-psu tbody th, .builder .parts-case tbody th { min-width: 11.5rem; }
-    .builder :is(.parts-psu, .parts-case) :is(thead th, td) { white-space: normal; }
+    .builder :is(.parts-cooler, .parts-gpu, .parts-psu, .parts-case) tbody th { min-width: 11.5rem; }
+    .builder :is(.parts-cooler, .parts-psu, .parts-case) :is(thead th, td) { white-space: normal; }
 }
 
 /* summary */

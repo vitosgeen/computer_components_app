@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** A part known by its page on the manufacturer's site: a graphics card, a power supply or a case. */
+/** A part known by its page on the manufacturer's site: a graphics card, a power supply, a case or a cooler. */
 trait HasPage
 {
     use HasPhoto;

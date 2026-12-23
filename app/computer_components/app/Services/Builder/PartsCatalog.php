@@ -2,6 +2,7 @@
 
 namespace App\Services\Builder;
 
+use App\Models\Cooler;
 use App\Models\Cpu;
 use App\Models\GraphicsCard;
 use App\Models\Memory;
@@ -23,14 +24,14 @@ use Illuminate\Support\Str;
  * 'filters' and 'sort' => those that were applied,
  * 'otherCpu' => how many modules of the board's list were tested only with other processors, 'allOtherCpu' => whether all were,
  * 'otherBoards' => how many boards may take the chosen memory and drive, but do not list them,
- * 'misfits' => how many graphics cards, power supplies or cases do not go with the build or are not confirmed].
+ * 'misfits' => how many coolers, graphics cards, power supplies or cases do not go with the build or are not confirmed].
  */
 class PartsCatalog
 {
     private const PER_PAGE = 30;
 
     public const NAMES = ['cpu' => 'Processor', 'board' => 'Motherboard', 'memory' => 'Memory', 'storage' => 'Storage',
-        'gpu' => 'Graphics card', 'psu' => 'Power supply', 'case' => 'Case'];
+        'cooler' => 'Cooler', 'gpu' => 'Graphics card', 'psu' => 'Power supply', 'case' => 'Case'];
 
     /** Filters by slot: name in the URL => column. */
     public const FILTERS = [
@@ -39,12 +40,16 @@ class PartsCatalog
             'form' => 'motherboards.form_factor', 'ram' => 'motherboards.memory_type'],
         'memory' => ['type' => 'memories.type', 'vendor' => 'memories.vendor', 'capacity' => 'memories.total_gb', 'modules' => 'memories.modules'],
         'storage' => ['vendor' => 'storage_devices.vendor', 'type' => 'storage_devices.type'],
+        'cooler' => ['type' => 'coolers.cooler_type', 'radiator' => 'coolers.radiator_mm', 'socket' => 'coolers.sockets', 'maker' => 'coolers.manufacturer_id'],
         'gpu' => ['brand' => 'graphics_cards.brand', 'chip' => 'graphics_cards.gpu', 'maker' => 'graphics_cards.manufacturer_id',
             'vram' => 'graphics_cards.memory_gb'],
         'psu' => ['watts' => 'power_supplies.watts', 'efficiency' => 'power_supplies.efficiency', 'maker' => 'power_supplies.manufacturer_id',
             'format' => 'power_supplies.form_factor'],
         'case' => ['fits' => 'pc_cases.motherboards', 'maker' => 'pc_cases.manufacturer_id', 'type' => 'pc_cases.case_type'],
     ];
+
+    /** Columns with several values: "ATX, Micro-ATX, Mini-ITX". */
+    private const LISTED = ['pc_cases.motherboards', 'coolers.sockets'];
 
     /** Sizes of motherboards to choose a case by, the largest first. */
     private const BOARD_SIZES = ['E-ATX', 'ATX', 'Micro-ATX', 'Mini-ITX'];
@@ -61,6 +66,7 @@ class PartsCatalog
         'board' => ['motherboards.title', 'motherboards.model'],
         'memory' => ['memories.vendor', 'memories.part_number'],
         'storage' => ['storage_devices.vendor', 'storage_devices.model'],
+        'cooler' => ['coolers.name', 'coolers.model'],
         'gpu' => ['graphics_cards.name', 'graphics_cards.model', 'graphics_cards.gpu'],
         'psu' => ['power_supplies.name', 'power_supplies.model'],
         'case' => ['pc_cases.name', 'pc_cases.model'],
@@ -102,6 +108,13 @@ class PartsCatalog
             'boards' => ['desc', ['storage_devices.boards_count']],
             'interface' => ['asc', ["nullif(storage_devices.interface, 'N/A')"]],
             'size' => ['desc', ["nullif(storage_devices.size + 0, 0) * case when storage_devices.size like '%T%' then 1000 else 1 end"]],
+        ],
+        'cooler' => [
+            'name' => ['asc', ['(select m.name from manufacturers m where m.id = coolers.manufacturer_id)', 'coolers.name']],
+            'type' => ['asc', ['coolers.cooler_type']],
+            'size' => ['desc', ['coolers.radiator_mm', 'coolers.height_mm']],
+            'fans' => ['desc', ['coolers.fans']],
+            'noise' => ['asc', ['coolers.noise_db']],
         ],
         'gpu' => [
             'name' => ['asc', ['(select m.name from manufacturers m where m.id = graphics_cards.manufacturer_id)', 'graphics_cards.name']],
@@ -152,7 +165,7 @@ class PartsCatalog
                 unset($filters[$name]);
             } else {
                 $filters[$name] = (string) $value;
-                self::narrow($query, $name, $column, $value);
+                self::narrow($query, $column, $value);
             }
         }
         $this->search($query, self::SEARCH[$slot], $filters['q'] ?? '');
@@ -173,6 +186,7 @@ class PartsCatalog
             'board' => $this->boards($build, $showAll),
             'memory' => $this->memories($build),
             'storage' => $this->storage($build),
+            'cooler' => Cooler::pickable()->with('manufacturer'),
             'gpu' => GraphicsCard::pickable()->with('manufacturer'),
             'psu' => PowerSupply::pickable()->with('manufacturer'),
             'case' => PcCase::pickable()->with('manufacturer'),
@@ -187,6 +201,7 @@ class PartsCatalog
             'board' => ['socket' => 'Socket', 'chipset' => 'Chipset', 'form' => 'Size', 'ram' => 'Memory'] + ($build->cpu ? ['bios' => 'BIOS from'] : []),
             'memory' => ['size' => 'Size', 'type' => 'Type', 'speed' => 'Speed', 'timing' => 'Timings'] + ($build->startsWith('memory') ? ['boards' => 'Boards'] : []),
             'storage' => ['type' => 'Type', 'interface' => 'Interface', 'size' => 'Capacity'] + ($build->startsWith('storage') ? ['boards' => 'Boards'] : []),
+            'cooler' => ['type' => 'Type', 'size' => 'Size', 'fans' => 'Fans', 'noise' => 'Noise'],
             'gpu' => ['chip' => 'Chip', 'vram' => 'Memory', 'length' => 'Length', 'thickness' => 'Thickness', 'psu' => 'Power supply'],
             'psu' => ['watts' => 'Power', 'efficiency' => '80 PLUS', 'format' => 'Format', 'length' => 'Length', 'plugs' => 'For graphics cards'],
             'case' => ['fits' => 'Motherboard', 'length' => 'Graphics card', 'cooler' => 'Cooler', 'radiator' => 'Radiator'],
@@ -215,14 +230,14 @@ class PartsCatalog
     }
 
     /**
-     * Leaves out the graphics cards, power supplies or cases that do not go with the build, unless all are asked for.
+     * Leaves out the coolers, graphics cards, power supplies or cases that do not go with the build, unless all are asked for.
      * If none is sure to fit, because a chosen part does not state its size, those that may fit are left.
      *
      * @return int how many are left out, or would be
      */
     private function setAsideMisfits(Builder $query, string $slot, Build $build, bool $all): int
     {
-        if (! array_intersect(Fit::LIMITS[$slot] ?? [], array_keys($build->ids()))) {
+        if (! Fit::limiting($build, $slot)) {
             return 0;
         }
         $byStatus = $query->clone()->setEagerLoads([])->get()->groupBy(fn (Model $part) => Fit::status($build->with($slot, $part), $slot));
@@ -261,7 +276,22 @@ class PartsCatalog
             ->when($build->board && ! $onlyLikely, fn ($query) => $query->where('motherboard_id', $build->board->id))
             ->groupBy('cpu_id')->select('cpu_id')->selectRaw('count(*) as boards_count');
 
-        return ($onlyLikely ? self::likelyCpus($build->board) : Cpu::query())->joinSub($boards, 'b', 'b.cpu_id', '=', 'cpus.id');
+        $query = ($onlyLikely ? self::likelyCpus($build->board) : Cpu::query())->joinSub($boards, 'b', 'b.cpu_id', '=', 'cpus.id');
+
+        // a chosen board already tells the socket
+        return $build->board ? $query : $this->forCooler($query, 'cpus.socket', $build);
+    }
+
+    /** Leaves out the processors or motherboards whose socket the chosen cooler does not fit. */
+    private function forCooler(Builder $query, string $column, Build $build): Builder
+    {
+        if ($build->cooler) {
+            $wrong = $query->getModel()->newQuery()->whereNotNull($column)->distinct()->pluck($column)
+                ->filter(fn (string $socket) => Fit::socketFits($socket, $build->cooler) === Build::MISMATCH);
+            $query->where(fn (Builder $query) => $query->whereNull($column)->orWhereNotIn($column, $wrong));
+        }
+
+        return $query;
     }
 
     /** Ids of the boards that list every chosen part, but the one in the given slot. */
@@ -280,7 +310,8 @@ class PartsCatalog
 
     /**
      * The boards that list the chosen processor, memory and drive. With $showAll memory and drives need not be listed,
-     * but memory has to be of the board's type and have a slot for each module. Boards too large for the chosen case are never offered.
+     * but memory has to be of the board's type and have a slot for each module. Boards too large for the chosen case are never offered,
+     * nor, before a processor is chosen, those whose socket the chosen cooler does not fit.
      */
     private function boards(Build $build, bool $showAll): Builder
     {
@@ -305,7 +336,7 @@ class PartsCatalog
             $query->where(fn (Builder $query) => $query->whereNull('motherboards.form_factor')->orWhereNotIn('motherboards.form_factor', $large));
         }
 
-        return $query;
+        return $build->cpu ? $query : $this->forCooler($query, 'motherboards.socket', $build);
     }
 
     /** Memory or drives to start a build with: those on the lists of the boards that take the other chosen parts. */
@@ -355,10 +386,10 @@ class PartsCatalog
             ->where('storage_devices.type', 'like', '%SATA%')->orWhere('storage_devices.interface', 'like', '%SATA%'));
     }
 
-    /** Leaves the parts with the value of a filter. A case has a list of the motherboards that fit: "ATX, Micro-ATX, Mini-ITX". */
-    public static function narrow(Builder $query, string $name, string $column, string|int $value): void
+    /** Leaves the parts with the value of a filter. */
+    public static function narrow(Builder $query, string $column, string|int $value): void
     {
-        $name !== 'fits' ? $query->where($column, $value) : $query->where(fn (Builder $query) => $query->where($column, $value)
+        ! in_array($column, self::LISTED, true) ? $query->where($column, $value) : $query->where(fn (Builder $query) => $query->where($column, $value)
             ->orWhere($column, 'like', "$value, %")->orWhere($column, 'like', "%, $value, %")->orWhere($column, 'like', "%, $value"));
     }
 
@@ -371,6 +402,10 @@ class PartsCatalog
         $values = $query->toBase()->orderBy($column)->pluck($column);
         if ($name === 'fits') {
             $values = collect(self::BOARD_SIZES)->intersect($values->flatMap(fn ($sizes) => explode(', ', $sizes)));
+        }
+        if ($column === 'coolers.sockets') {
+            // those of the processors here, not every old one
+            $values = $values->flatMap(fn ($sockets) => explode(', ', $sockets))->unique()->intersect(Cpu::whereNotNull('socket')->distinct()->pluck('socket'))->sort(SORT_NATURAL);
         }
         if ($name === 'vram') {
             $values = $values->map(fn ($gb) => (string) (float) $gb); // "16", not "16.00"
@@ -430,6 +465,7 @@ class PartsCatalog
             'memory' => $query->select('memories.*')->when($linked, fn ($query) => $query->addSelect('l.run_speed', 'l.note'))
                 ->orderByRaw('cast(memories.speed as unsigned) desc')->orderBy('memories.vendor')->orderBy('memories.part_number'),
             'storage' => $query->select('storage_devices.*')->orderBy('storage_devices.vendor')->orderBy('storage_devices.model'),
+            'cooler' => $query->select('coolers.*')->orderByDesc('coolers.radiator_mm')->orderByDesc('coolers.height_mm')->orderBy('coolers.name'),
             // the newest and the strongest first
             'gpu' => $query->select('graphics_cards.*')->orderByDesc('graphics_cards.bus')->orderByDesc('graphics_cards.memory_gb')
                 ->orderByDesc('graphics_cards.psu_w')->orderBy('graphics_cards.name'),

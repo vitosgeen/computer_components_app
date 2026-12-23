@@ -8,10 +8,11 @@
     $name = PartPage::name($part);
     $specs = PartPage::specs($part);
     $maker = $part->manufacturer?->name ?? $part->vendor ?? $part->brand;
-    $plural = ['cpu' => 'Processors', 'board' => 'Motherboards', 'memory' => 'Memory', 'storage' => 'Drives', 'gpu' => 'Graphics cards', 'psu' => 'Power supplies', 'case' => 'Cases'];
-    $others = match ($slot) { 'gpu' => "Other $part->gpu cards", 'psu' => "Other {$part->watts}W power supplies", 'case' => "Other cases from $maker", default => null };
+    $plural = ['cpu' => 'Processors', 'board' => 'Motherboards', 'memory' => 'Memory', 'storage' => 'Drives', 'cooler' => 'Coolers', 'gpu' => 'Graphics cards', 'psu' => 'Power supplies', 'case' => 'Cases'];
+    $others = match ($slot) { 'cooler' => $part->radiator_mm ? "Other $part->radiator_mm mm coolers" : "Other $part->cooler_type coolers", 'gpu' => "Other $part->gpu cards", 'psu' => "Other {$part->watts}W power supplies", 'case' => "Other cases from $maker", default => null };
     [$about, $summary] = match ($slot) {
         'board' => ['tested processors, memory and drives', 'Processors, memory and drives it was tested with by the manufacturer.'],
+        'cooler' => ['sockets and size', 'Sockets, size and noise.'],
         'gpu' => ['size and power', "Size, power and other $part->gpu cards."],
         'psu' => ['connectors and size', 'Connectors, size and efficiency.'],
         'case' => ['what fits', 'The parts that fit into it.'],
@@ -90,16 +91,16 @@
                 'storage' => ['Type', 'Interface', 'Capacity'],
             ][$listed] ?? array_values(PartsCatalog::columns($listed, $build));
             // what the parts of the list share is in its heading
-            $shared = in_array($listed, ['gpu', 'psu'], true) ? 1 : 0;
+            $shared = match ($listed) { 'gpu', 'psu' => 1, 'cooler' => $part->radiator_mm ? 2 : 1, default => 0 };
             $columns = array_slice($columns, $shared);
             $all = fn (array $more = []) => $others ? PartSections::url($slot, $section) : route('builder', [$slot => $part->id, 'step' => $listed] + $kept + $more);
-            $what = ['cpu' => 'processor', 'board' => 'motherboard', 'memory' => 'module', 'storage' => 'drive', 'gpu' => 'graphics card', 'psu' => 'power supply', 'case' => 'case'][$listed];
+            $what = ['cpu' => 'processor', 'board' => 'motherboard', 'memory' => 'module', 'storage' => 'drive', 'cooler' => 'cooler', 'gpu' => 'graphics card', 'psu' => 'power supply', 'case' => 'case'][$listed];
         @endphp
         <section>
             <h2>{{ match ($listed) {
                 'board' => 'Motherboards it was tested on',
                 'cpu' => 'Supported processors',
-                'gpu', 'psu', 'case' => $others,
+                'cooler', 'gpu', 'psu', 'case' => $others,
                 default => 'Tested ' . strtolower($plural[$listed]),
             } }}</h2>
             @if (! $list['total'])

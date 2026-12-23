@@ -2,13 +2,14 @@
 
 namespace App\Services\Builder;
 
+use App\Models\Cooler;
 use App\Models\GraphicsCard;
 use App\Models\Motherboard;
 use App\Models\PcCase;
 use App\Models\PowerSupply;
 
 /**
- * Whether a graphics card, a power supply and a case go together, by the sizes, power and connectors that their manufacturers state.
+ * Whether a cooler, a graphics card, a power supply and a case go together and with the processor, by the sizes, power and connectors that their manufacturers state.
  * Each check tells its state, a label for the part in the slot if it does not pass, and the numbers behind it.
  */
 class Fit
@@ -19,13 +20,27 @@ class Fit
     public const UNKNOWN = 'unknown';
 
     /** Slot => the slots whose parts limit the choice for it. */
-    public const LIMITS = ['gpu' => ['psu', 'case'], 'psu' => ['gpu', 'case'], 'case' => ['board', 'gpu', 'psu']];
+    public const LIMITS = ['cooler' => ['cpu', 'board', 'case'], 'gpu' => ['psu', 'case'], 'psu' => ['gpu', 'case'], 'case' => ['board', 'cooler', 'gpu', 'psu']];
 
     /** Sizes of motherboards from the smallest; those of one rank differ too little or in both sides. */
     private const RANKS = ['Mini-ITX' => 1, 'Mini-DTX' => 2, 'DTX' => 3, 'Micro-ATX' => 3, 'ATX' => 4, 'SSI CEB' => 5, 'E-ATX' => 6, 'SSI EEB' => 7, 'XL-ATX' => 7];
 
     /** The same sizes as motherboards' pages call them. */
     private const ALIASES = ['Micro ATX' => 'Micro-ATX', 'Thin Mini-ITX' => 'Mini-ITX', 'CEB' => 'SSI CEB', 'EEB' => 'SSI EEB'];
+
+    /** Sockets with the same or nearly the same holes: a cooler for one of them may fit the others, though its page does not say so. */
+    private const ALIKE_SOCKETS = [
+        ['LGA1150', 'LGA1151', 'LGA1155', 'LGA1156', 'LGA1200'], ['LGA1700', 'LGA1851'], ['LGA2011', 'LGA2011-V3', 'LGA2066'],
+        ['AM4', 'AM5'], ['AM2', 'AM2+', 'AM3', 'AM3+', 'FM1', 'FM2', 'FM2+'], ['TR4', 'STRX4', 'STR5', 'SWRX8', 'SP3'],
+    ];
+
+    /** @return list<string> the slots whose chosen parts limit the choice for this one */
+    public static function limiting(Build $build, string $slot): array
+    {
+        return array_values(array_filter(self::LIMITS[$slot] ?? [], fn (string $other) => $build->$other !== null
+            // the processor tells the socket, the motherboard only without it
+            && ! ($slot === 'cooler' && $other === 'board' && $build->cpu?->socket)));
+    }
 
     /** @return list<array{state: string, label: string, text: string, slots: list<string>}> the checks of the part in the slot with the rest of the build */
     public static function checks(Build $build, string $slot): array
@@ -34,6 +49,9 @@ class Fit
             return [];
         }
         $pairs = [
+            'cooler cpu' => fn () => $build->cpu->socket || ! $build->board ? [self::socket('processor', $build->cpu->socket, $build->cooler)] : [],
+            'cooler board' => fn () => $build->cpu?->socket ? [] : [self::socket('motherboard', $build->board->socket, $build->cooler)],
+            'cooler case' => fn () => [self::cooler($slot === 'case' ? 'Too small for the cooler' : 'Too large', $build->cooler, $build->case)],
             'gpu case' => fn () => [self::length($slot === 'case' ? 'Too small for the card' : 'Too long', 'graphics card', $build->gpu->length_mm, $build->case->max_gpu_mm, $build->case)],
             'gpu psu' => fn () => [self::power($slot === 'gpu' ? 'Needs more power' : 'Too weak', $build->gpu, $build->psu),
                 self::connectors($slot === 'gpu' ? 'Needs more connectors' : 'Too few connectors', $build->gpu, $build->psu)],
@@ -82,6 +100,67 @@ class Fit
         return $largest && (self::RANKS[$size] ?? 0) > $largest ? Build::MISMATCH : self::UNKNOWN;
     }
 
+    /** Whether the cooler can be mounted on the socket. */
+    public static function socketFits(?string $socket, Cooler $cooler): string
+    {
+        $listed = array_filter(explode(', ', (string) $cooler->sockets));
+        $isIntel = fn (string $name) => str_starts_with($name, 'LGA');
+        if (! $socket || ! $listed) {
+            return self::UNKNOWN;
+        }
+        if (in_array($socket, $listed, true)) {
+            return self::FITS;
+        }
+        $alike = collect(self::ALIKE_SOCKETS)->first(fn (array $sockets) => in_array($socket, $sockets, true), []);
+        // a page that names no socket of Intel, or none of AMD, does not tell about them
+        $silent = ! array_filter($listed, fn (string $name) => $isIntel($name) === $isIntel($socket));
+
+        return $silent || array_intersect($alike, $listed) ? self::UNKNOWN : Build::MISMATCH;
+    }
+
+    private static function socket(string $what, ?string $socket, Cooler $cooler): array
+    {
+        $text = match (true) {
+            ! $socket => "The socket of the $what is not stated.",
+            ! $cooler->sockets => 'The cooler does not state the sockets it is for.',
+            default => "The $what has socket $socket, the cooler is for ".str_replace(', ', ' / ', $cooler->sockets).'.',
+        };
+        $state = self::socketFits($socket, $cooler);
+
+        return self::check($state, 'Another socket', $state === self::FITS ? "The cooler is for socket $socket." : $text);
+    }
+
+    private static function cooler(string $label, Cooler $cooler, PcCase $case): array
+    {
+        return match ($cooler->cooler_type) {
+            'liquid' => self::radiator($label, $cooler->radiator_mm, $case),
+            'air' => self::length($label, 'cooler', $cooler->height_mm, $case->max_cooler_mm, $case, 'height', 'tall'),
+            default => self::check(self::UNKNOWN, $label, 'The size of the cooler is not stated.'),
+        };
+    }
+
+    /** The case states the largest radiator at each place: "front 360, top 280". Radiators have fans of 120 or of 140 mm, and those are not of one width. */
+    private static function radiator(string $label, ?int $size, PcCase $case): array
+    {
+        if ($size === null) {
+            return self::check(self::UNKNOWN, $label, 'The size of the radiator is not stated.');
+        }
+        if ($case->radiators === null) {
+            return $case->isOpen() ? self::check(self::FITS, $label, 'The case is open and does not limit the radiator.')
+                : self::check(self::UNKNOWN, $label, "The radiator is $size mm, the case does not state which it takes.");
+        }
+        preg_match_all('/\d+/', $case->radiators, $found);
+        $places = array_map('intval', $found[0]);
+        $fan = fn (int $radiator) => $radiator % 140 === 0 ? 140 : 120;
+        $text = "The radiator is $size mm, ".($places ? 'the case takes up to '.preg_replace('/(\w+) (\d+)/', '$2 mm at the $1', $case->radiators) : 'the case takes none').'.';
+
+        return match (true) {
+            array_filter($places, fn (int $place) => $place >= $size && $fan($place) === $fan($size)) !== [] => self::check(self::FITS, $label, $text),
+            $size > max([0, ...$places]) => self::check(Build::MISMATCH, $label, $text),
+            default => self::check(self::UNKNOWN, $label, "$text Its fans are of another size: see the page of the case."),
+        };
+    }
+
     private static function board(Motherboard $board, PcCase $case): array
     {
         $takes = $case->motherboards ? "the case takes $case->motherboards" : 'the case does not state the sizes it takes';
@@ -90,13 +169,13 @@ class Fit
             $board->form_factor ? "The motherboard is $board->form_factor, $takes." : 'The size of the motherboard is not stated.');
     }
 
-    private static function length(string $label, string $what, ?float $length, ?float $limit, PcCase $case): array
+    private static function length(string $label, string $what, ?float $length, ?float $limit, PcCase $case, string $measure = 'length', string $long = 'long'): array
     {
         return match (true) {
             $limit === null && $case->isOpen() => self::check(self::FITS, $label, "The case is open and does not limit the $what."),
-            ! $length => self::check(self::UNKNOWN, $label, "The length of the $what is not stated."),
-            $limit === null => self::check(self::UNKNOWN, $label, "The $what is $length mm long, the case does not state a limit."),
-            default => self::check($length <= $limit ? self::FITS : Build::MISMATCH, $label, "The $what is $length mm long, the case takes up to $limit mm."),
+            ! $length => self::check(self::UNKNOWN, $label, "The $measure of the $what is not stated."),
+            $limit === null => self::check(self::UNKNOWN, $label, "The $what is $length mm $long, the case does not state a limit."),
+            default => self::check($length <= $limit ? self::FITS : Build::MISMATCH, $label, "The $what is $length mm $long, the case takes up to $limit mm."),
         };
     }
 

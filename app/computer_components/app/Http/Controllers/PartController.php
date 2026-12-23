@@ -20,7 +20,7 @@ class PartController extends Controller
     private const ROWS = 10;
 
     /** Kinds that are not on motherboards' lists => the value that parts like each other share: filter => column. */
-    private const ALIKE = ['gpu' => ['chip' => 'gpu'], 'psu' => ['watts' => 'watts'], 'case' => ['maker' => 'manufacturer_id']];
+    private const ALIKE = ['cooler' => ['radiator' => 'radiator_mm'], 'gpu' => ['chip' => 'gpu'], 'psu' => ['watts' => 'watts'], 'case' => ['maker' => 'manufacturer_id']];
 
     /** All parts of a kind, or a section of them such as /motherboards/am5. */
     public function index(Request $request, PartsCatalog $catalog, PartSections $sections, string $kind, ?string $section = null): View|RedirectResponse
@@ -94,7 +94,7 @@ class PartController extends Controller
             'slot' => $slot,
             'part' => $part,
             'section' => $sections->matching($slot, match (true) {
-                isset(self::ALIKE[$slot]) => array_map(fn (string $column) => (string) $part->$column, self::ALIKE[$slot]),
+                isset(self::ALIKE[$slot]) => array_map(fn (string $column) => (string) $part->$column, self::alike($slot, $part)),
                 $slot === 'memory' => ['type' => $part->type],
                 default => ['socket' => $part->socket],
             }),
@@ -103,14 +103,23 @@ class PartController extends Controller
         ]);
     }
 
+    /** An air cooler has no radiator. */
+    private static function alike(string $slot, $part): array
+    {
+        return $slot === 'cooler' && ! $part->radiator_mm ? ['type' => 'cooler_type'] : self::ALIKE[$slot];
+    }
+
     /** @return array<string, array{parts: iterable, total: int, chipsets?: iterable}> the first parts it was tested with, by slot */
     private function lists(PartsCatalog $catalog, string $slot, $part): array
     {
         if (isset(self::ALIKE[$slot])) {
-            $column = current(self::ALIKE[$slot]);
+            $column = current(self::alike($slot, $part));
+            if ($part->$column === null) {
+                return [$slot => ['total' => 0, 'parts' => []]];
+            }
             $like = $catalog->query($slot, new Build)->where($column, $part->$column)->whereKeyNot($part->id);
 
-            return [$slot => ['total' => $like->count(), 'parts' => $like->when($slot !== 'case', fn ($query) => $query->orderByRaw('length_mm is null')->orderBy('length_mm'))
+            return [$slot => ['total' => $like->count(), 'parts' => $like->when(in_array($slot, ['gpu', 'psu'], true), fn ($query) => $query->orderByRaw('length_mm is null')->orderBy('length_mm'))
                 ->orderBy('name')->limit(self::ROWS)->get()]];
         }
         $alone = new Build(...[$slot => $part]);

@@ -2,6 +2,7 @@
 
 namespace App\Services\Builder;
 
+use App\Models\Cooler;
 use App\Models\Cpu;
 use App\Models\GraphicsCard;
 use App\Models\Memory;
@@ -34,7 +35,7 @@ class Build
     public const REQUIRED = ['cpu', 'board', 'memory', 'storage'];
 
     /** In the order they are offered after the required ones. */
-    public const OPTIONAL = ['gpu', 'psu', 'case'];
+    public const OPTIONAL = ['cooler', 'gpu', 'psu', 'case'];
 
     public const SLOTS = [...self::REQUIRED, ...self::OPTIONAL];
 
@@ -49,6 +50,7 @@ class Build
         public readonly ?Motherboard $board = null,
         public readonly ?Memory $memory = null,
         public readonly ?StorageDevice $storage = null,
+        public readonly ?Cooler $cooler = null,
         public readonly ?GraphicsCard $gpu = null,
         public readonly ?PowerSupply $psu = null,
         public readonly ?PcCase $case = null,
@@ -62,6 +64,7 @@ class Build
             empty($ids['board']) ? null : Motherboard::pickable()->with('manufacturer')->find($ids['board']),
             empty($ids['memory']) ? null : Memory::find($ids['memory']),
             empty($ids['storage']) ? null : StorageDevice::find($ids['storage']),
+            empty($ids['cooler']) ? null : Cooler::pickable()->with('manufacturer')->find($ids['cooler']),
             empty($ids['gpu']) ? null : GraphicsCard::pickable()->with('manufacturer')->find($ids['gpu']),
             empty($ids['psu']) ? null : PowerSupply::pickable()->with('manufacturer')->find($ids['psu']),
             empty($ids['case']) ? null : PcCase::pickable()->with('manufacturer')->find($ids['case']),

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Cooler;
 use App\Models\GraphicsCard;
 use App\Models\Motherboard;
 use App\Models\PcCase;
@@ -18,13 +19,13 @@ class MakeThumbnails extends Command
 
     protected $signature = 'app:make-thumbnails';
 
-    protected $description = 'Make small local copies of photos of motherboards, graphics cards, power supplies and cases whose site has no small version';
+    protected $description = 'Make small local copies of photos of motherboards, graphics cards, power supplies, cases and coolers whose site has no small version';
 
     public function handle(): int
     {
-        $images = collect([Motherboard::class, GraphicsCard::class, PowerSupply::class, PcCase::class])
+        $images = collect([Motherboard::class, GraphicsCard::class, PowerSupply::class, PcCase::class, Cooler::class])
             ->flatMap(fn (string $model) => $model::pickable()->whereNotNull('image')->get())
-            ->filter(fn (Motherboard|GraphicsCard|PowerSupply|PcCase $part) => $part->needsLocalThumbnail())
+            ->filter(fn (Motherboard|GraphicsCard|PowerSupply|PcCase|Cooler $part) => $part->needsLocalThumbnail())
             ->pluck('image')->unique()->reject(fn (string $image) => is_file(Thumbnail::path($image)))->values();
         $this->info($images->count().' photos to make small');
 

@@ -2,6 +2,7 @@
 
 namespace App\Services\Parser;
 
+use App\Models\Cooler;
 use App\Models\Cpu;
 use App\Models\GraphicsCard;
 use App\Models\Manufacturer;
@@ -18,7 +19,7 @@ use RuntimeException;
 
 /**
  * Makes the parts and their links the same as the parser's. Rows are matched by link (what the manufacturer has a page
- * for: motherboards, graphics cards, power supplies, cases) and key (parts of the motherboards' lists), so ids here stay the same between imports; what the parser no longer has is deleted.
+ * for: motherboards, graphics cards, power supplies, cases, coolers) and key (parts of the motherboards' lists), so ids here stay the same between imports; what the parser no longer has is deleted.
  */
 class PartsImporter
 {
@@ -37,6 +38,8 @@ class PartsImporter
             'modular', 'length_mm', 'pcie_16pin', 'pcie_16pin_w', 'pcie_8pin', 'cpu_connectors', 'sata', 'molex']],
         'cases' => [PcCase::class, ['link', 'name', 'model', 'image', 'case_type', 'motherboards', 'max_gpu_mm', 'max_cooler_mm',
             'max_psu_mm', 'psu_form_factor', 'radiators', 'max_radiator_mm', 'expansion_slots', 'bays_35', 'size_mm']],
+        'coolers' => [Cooler::class, ['link', 'name', 'model', 'image', 'cooler_type', 'sockets', 'radiator_mm', 'radiator_size_mm', 'height_mm',
+            'fans', 'noise_db']],
     ];
 
     // API table => [table here, parts, id column of the part in the API and here, other columns]
@@ -56,7 +59,7 @@ class PartsImporter
 
     /**
      * @param  Closure(string, int): void  $report  called with the table and its number of rows when it is done
-     * @param  bool  $boards  false: only graphics cards, power supplies and cases, which takes seconds
+     * @param  bool  $boards  false: only graphics cards, power supplies, cases and coolers, which takes seconds
      */
     public function import(Closure $report, bool $boards = true): void
     {

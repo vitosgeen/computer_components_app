@@ -71,7 +71,7 @@ class OptionalPartsTest extends TestCase
     {
         $build = new Build(gpu: $this->card('Card', ['length_mm' => 400]), psu: $this->supply('Weak', ['watts' => 500]), case: $this->case('Case'));
         $labels = fn (string $slot) => collect(Fit::checks($build, $slot))->where('state', 'mismatch')->pluck('label')->all();
-        $this->assertSame([['Too long', 'Needs more power'], ['Too weak'], ['Too small for the card']], array_map($labels, Build::OPTIONAL));
+        $this->assertSame([['Too long', 'Needs more power'], ['Too weak'], ['Too small for the card']], array_map($labels, ['gpu', 'psu', 'case']));
     }
 
     public function test_lengths_and_formats(): void
@@ -102,7 +102,7 @@ class OptionalPartsTest extends TestCase
         [$card, $supply, $case] = [$this->card('Card'), $this->supply('Supply'), $this->case('Case')];
         $build = array_slice($this->base, 0, 3);
         StorageDevice::query()->update(['boards_count' => 1]);
-        $this->builder($build)->assertSee('Choose a drive')->assertSee('storage='.$this->base['storage'].'&amp;step=gpu', false);
+        $this->builder($build)->assertSee('Choose a drive')->assertSee('storage='.$this->base['storage'].'&amp;step=cooler', false);
         // a link to a build without the optional parts still opens its summary
         $this->builder($this->base)->assertSee('Your build is ready')->assertSee('Choose a graphics card');
         $this->builder($this->base + ['step' => 'gpu'])->assertSee('Continue without a graphics card')->assertSee("gpu=$card->id&amp;step=psu", false);
@@ -196,7 +196,7 @@ class OptionalPartsTest extends TestCase
     public function test_every_sorting_works(): void
     {
         [$card, $supply, $case] = [$this->card('Card'), $this->supply('Supply'), $this->case('Case')];
-        foreach (Build::OPTIONAL as $step) {
+        foreach (['gpu', 'psu', 'case'] as $step) {
             foreach (array_keys(PartsCatalog::SORTS[$step]) as $name) {
                 $this->builder(['gpu' => $card->id, 'psu' => $supply->id, 'case' => $case->id, 'step' => $step, 'sort' => "-$name"])
                     ->assertOk()->assertSee('aria-sort="descending"', false);

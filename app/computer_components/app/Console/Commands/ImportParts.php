@@ -8,9 +8,9 @@ use Throwable;
 
 class ImportParts extends Command
 {
-    protected $signature = 'app:import-parts {--without-boards : Only graphics cards, power supplies and cases, which takes seconds}';
+    protected $signature = 'app:import-parts {--without-boards : Only graphics cards, power supplies, cases and coolers, which takes seconds}';
 
-    protected $description = "Import motherboards, the parts on their lists, graphics cards, power supplies and cases from the parser's API";
+    protected $description = "Import motherboards, the parts on their lists, graphics cards, power supplies, cases and coolers from the parser's API";
 
     public function handle(PartsImporter $importer): int
     {

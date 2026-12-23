@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Parser;
 
+use App\Models\Cooler;
 use App\Models\Cpu;
 use App\Models\GraphicsCard;
 use App\Models\Memory;
@@ -51,6 +52,8 @@ class ImportPartsTest extends TestCase
             'cases' => [$this->part('GIGABYTE', 'Case') + ['case_type' => 'Mid Tower', 'motherboards' => 'ATX, Mini-ITX', 'max_gpu_mm' => 400.0,
                 'max_cooler_mm' => null, 'max_psu_mm' => 180.0, 'psu_form_factor' => 'ATX', 'radiators' => 'none', 'max_radiator_mm' => 0,
                 'expansion_slots' => 7, 'bays_35' => 2, 'size_mm' => '486 x 473 x 220']],
+            'coolers' => [$this->part('MSI', 'Cooler') + ['cooler_type' => 'liquid', 'sockets' => 'LGA1700, AM5', 'radiator_mm' => 360,
+                'radiator_size_mm' => '394 x 120 x 27', 'height_mm' => null, 'fans' => 3, 'noise_db' => 35.78]],
         ];
         Http::preventStrayRequests();
         Http::fake(function (Request $request) {
@@ -109,7 +112,7 @@ class ImportPartsTest extends TestCase
         $this->assertSame([1, 1], [Memory::count(), StorageDevice::count()]);
     }
 
-    public function test_it_imports_graphics_cards_power_supplies_and_cases(): void
+    public function test_it_imports_graphics_cards_power_supplies_cases_and_coolers(): void
     {
         $this->artisan('app:import-parts --without-boards')->assertSuccessful();
 
@@ -119,6 +122,7 @@ class ImportPartsTest extends TestCase
             [$card->manufacturer->name, $card->gpu, $card->length_mm, $card->slots, $card->psu_w]);
         $this->assertSame([850, 0], [PowerSupply::first()->watts, PowerSupply::first()->molex]);
         $this->assertSame([400.0, null, 0], [PcCase::first()->max_gpu_mm, PcCase::first()->max_cooler_mm, PcCase::first()->max_radiator_mm]);
+        $this->assertSame(['LGA1700, AM5', 360, null, 35.78], [Cooler::first()->sockets, Cooler::first()->radiator_mm, Cooler::first()->height_mm, Cooler::first()->noise_db]);
     }
 
     public function test_a_second_import_updates_and_removes_unlinked_parts_but_never_a_whole_manufacturer(): void

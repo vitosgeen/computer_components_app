@@ -1,8 +1,8 @@
 @php
     $labels = ['brand' => $step === 'gpu' ? 'Chip maker' : 'Brand', 'socket' => 'Socket', 'maker' => 'Manufacturer', 'chipset' => 'Chipset', 'form' => 'Size',
         'ram' => 'Memory type', 'vendor' => 'Manufacturer', 'capacity' => 'Total', 'modules' => 'Modules', 'type' => 'Type', 'chip' => 'Chip', 'vram' => 'Memory',
-        'watts' => 'Power', 'efficiency' => '80 PLUS', 'format' => 'Format', 'fits' => 'Motherboard'];
-    $placeholders = ['cpu' => '9800X3D, i5-14600K', 'board' => 'B650, Tomahawk', 'memory' => 'Fury, KF560C36', 'storage' => '990 Pro, SN850X', 'gpu' => 'RTX 5070, Gaming Trio',
+        'watts' => 'Power', 'efficiency' => '80 PLUS', 'format' => 'Format', 'fits' => 'Motherboard', 'radiator' => 'Radiator'];
+    $placeholders = ['cpu' => '9800X3D, i5-14600K', 'board' => 'B650, Tomahawk', 'memory' => 'Fury, KF560C36', 'storage' => '990 Pro, SN850X', 'cooler' => 'Ryujin III, Coreliquid', 'gpu' => 'RTX 5070, Gaming Trio',
         'psu' => 'TUF Gaming, A850GL', 'case' => 'Pano, Prime AP201'];
 @endphp
 <form class="filters" method="get" action="{{ isset($kind) ? \App\Services\Builder\PartSections::url($step) : route('builder') }}">
@@ -27,7 +27,7 @@
                 <select class="form-select" name="{{ $name }}">
                     <option value="">Any</option>
                     @foreach ($values as $value => $text)
-                        <option value="{{ $value }}" @selected((string) $value === ($filters[$name] ?? null))>{{ $text . (['capacity' => ' GB', 'vram' => ' GB', 'watts' => ' W'][$name] ?? '') }}</option>
+                        <option value="{{ $value }}" @selected((string) $value === ($filters[$name] ?? null))>{{ ($name === 'type' ? ucfirst($text) : $text) . (['capacity' => ' GB', 'vram' => ' GB', 'watts' => ' W', 'radiator' => ' mm'][$name] ?? '') }}</option>
                     @endforeach
                 </select>
             </label>
@@ -39,7 +39,7 @@
         <select class="form-select" name="sort">
             <option value="">Default</option>
             @foreach (array_intersect_key(['name' => $names[$step]] + $columns, \App\Services\Builder\PartsCatalog::SORTS[$step]) as $name => $label)
-                @php($numeric = in_array($name, ['cores', 'clock', 'power', 'boards', 'size', 'speed', 'timing', 'vram', 'length', 'thickness', 'psu', 'watts', 'efficiency', 'cooler', 'radiator', 'fits'], true))
+                @php($numeric = in_array($name, ['cores', 'clock', 'power', 'boards', 'size', 'speed', 'timing', 'vram', 'length', 'thickness', 'psu', 'watts', 'efficiency', 'cooler', 'radiator', 'fits', 'fans', 'noise'], true))
                 <option value="{{ $name }}" @selected($sort === $name)>{{ $label }}: {{ $numeric ? 'low to high' : 'A to Z' }}</option>
                 <option value="-{{ $name }}" @selected($sort === "-$name")>{{ $label }}: {{ $numeric ? 'high to low' : 'Z to A' }}</option>
             @endforeach

@@ -12,10 +12,10 @@ class PartSections
 {
     /** Filters of PartsCatalog whose values have pages. */
     private const FILTERS = ['board' => ['socket', 'chipset', 'maker'], 'cpu' => ['socket'], 'memory' => ['type'], 'storage' => [],
-        'gpu' => ['chip', 'maker', 'brand'], 'psu' => ['watts', 'efficiency', 'maker'], 'case' => ['fits', 'maker', 'type']];
+        'cooler' => ['type', 'radiator', 'socket', 'maker'], 'gpu' => ['chip', 'maker', 'brand'], 'psu' => ['watts', 'efficiency', 'maker'], 'case' => ['fits', 'maker', 'type']];
 
-    /** An address that starts with a number is that of a part, so the 970 chipset has no page; "750w" is not a number. */
-    public const SLUG = '(?:[A-Za-z][A-Za-z0-9-]*|[0-9]+[Ww])';
+    /** An address that starts with a number is that of a part, so the 970 chipset has no page; "750w" and "360mm" are not numbers. */
+    public const SLUG = '(?:[A-Za-z][A-Za-z0-9-]*|[0-9]+(?:[Ww]|[Mm]{2}))';
 
     /** A page with fewer parts would say nothing. */
     private const FEWEST = 3;
@@ -53,8 +53,8 @@ class PartSections
     {
         return $this->sections["$slot $filter"] ??= value(function () use ($slot, $filter) {
             $column = PartsCatalog::FILTERS[$slot][$filter];
-            if ($filter === 'fits') {
-                return $this->byBoardSize($column);
+            if ($filter === 'fits' || ($slot === 'cooler' && $filter === 'socket')) {
+                return $this->byListed($slot, $filter, $column);
             }
             $counts = $this->catalog->query($slot, new Build)->setEagerLoads([])->toBase()->whereNotNull($column)
                 ->groupBy($column)->select("$column as value")->selectRaw('count(*) as parts')->having('parts', '>=', self::FEWEST)
@@ -62,26 +62,29 @@ class PartSections
             $names = $filter === 'maker' ? Manufacturer::pluck('name', 'id') : null;
 
             return $counts->map(fn ($count, $value) => (object) [
-                'slug' => self::slug(($names[$value] ?? $value).($filter === 'watts' ? 'w' : '')),
+                'slug' => self::slug(($names[$value] ?? $value).(['watts' => 'w', 'radiator' => 'mm'][$filter] ?? '')),
                 'filter' => $filter, 'value' => (string) $value, 'count' => (int) $count,
                 'name' => match ($filter) {
                     'watts' => $value.'W',
                     'efficiency' => "80 PLUS $value",
+                    'radiator' => "$value mm",
+                    'type' => ucfirst($value),
                     default => (string) ($names[$value] ?? $value),
                 },
             ])->filter(fn (object $section) => preg_match('/^'.self::SLUG.'$/', $section->slug))->values();
         });
     }
 
-    /** A case is in the section of every size that it takes. */
-    private function byBoardSize(string $column): Collection
+    /** A case is in the section of every size of motherboards that it takes, a cooler in that of every socket. */
+    private function byListed(string $slot, string $filter, string $column): Collection
     {
-        return $this->catalog->forSlot('case', new Build, [], page: 1)['options']['fits']->map(function (string $size) use ($column) {
-            $cases = $this->catalog->query('case', new Build);
-            PartsCatalog::narrow($cases, 'fits', $column, $size);
+        return $this->catalog->forSlot($slot, new Build, [], page: 1)['options'][$filter]->map(function (string $value) use ($slot, $filter, $column) {
+            $parts = $this->catalog->query($slot, new Build);
+            PartsCatalog::narrow($parts, $column, $value);
 
-            return (object) ['slug' => self::slug($size), 'filter' => 'fits', 'value' => $size, 'name' => $size, 'count' => $cases->count()];
-        })->where('count', '>=', self::FEWEST)->values();
+            return (object) ['slug' => self::slug($value), 'filter' => $filter, 'value' => $value, 'name' => $value, 'count' => $parts->count()];
+        })->where('count', '>=', self::FEWEST)
+            ->filter(fn (object $section) => preg_match('/^'.self::SLUG.'$/', $section->slug))->values();
     }
 
     public static function url(string $slot, ?object $section = null, array $query = []): string
@@ -105,6 +108,13 @@ class PartSections
                     .'with the motherboards whose manufacturer lists each of them.',
                 'memory' => "$number ".($section ? "$section->name " : '').'memory modules that motherboard manufacturers tested, with the boards they were tested on.',
                 'storage' => "$number SSDs and hard drives that motherboard manufacturers tested, with the boards they were tested on.",
+                'cooler' => "$number processor coolers".match ($section?->filter) {
+                    null => '',
+                    'maker' => " from $section->name",
+                    'type' => $section->value === 'liquid' ? ' with a radiator' : ' without liquid',
+                    'radiator' => " with a $section->name radiator",
+                    'socket' => " for the $section->name socket",
+                }.', with their size, fans, noise and the sockets they fit.',
                 'gpu' => "$number graphics cards".match ($section?->filter) {
                     null => '',
                     'maker' => " from $section->name",
