@@ -13,8 +13,8 @@ use Throwable;
 /** Searches eBay's listings, https://developer.ebay.com/api-docs/buy/browse/overview.html */
 class Ebay
 {
-    /** @return list<array> new items in the USA that can be bought at once, as eBay describes them */
-    public function search(string $words): array
+    /** @return list<array> new items that can be bought at once and are delivered to the USA, as eBay describes them */
+    public function search(string $words, bool $fromUsa = true): array
     {
         $token = $this->token();
         $this->countRequest();
@@ -27,7 +27,7 @@ class Ebay
             ->withHeaders(['X-EBAY-C-MARKETPLACE-ID' => 'EBAY_US', 'X-EBAY-C-ENDUSERCTX' => $context])
             ->get(config('shops.ebay.url').'/buy/browse/v1/item_summary/search', [
                 'q' => $words,
-                'filter' => 'conditionIds:{1000},buyingOptions:{FIXED_PRICE},itemLocationCountry:US,deliveryCountry:US',
+                'filter' => 'conditionIds:{1000},buyingOptions:{FIXED_PRICE},deliveryCountry:US'.($fromUsa ? ',itemLocationCountry:US' : ''),
                 'limit' => 200,
             ])->throw()->json())['itemSummaries'] ?? []; // there is no such field when nothing is found
     }

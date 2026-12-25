@@ -10,6 +10,7 @@ use App\Models\Motherboard;
 use App\Models\PcCase;
 use App\Models\PowerSupply;
 use App\Models\StorageDevice;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Finds which of our parts a shop's product is. A wrong price is worse than none, so a product is matched only by the
@@ -41,7 +42,8 @@ class PartMatcher
     private const TITLE_WORDS = [
         '' => ['new', 'brand', 'sealed', 'genuine', 'factory', 'original', 'oem', 'retail', 'boxed', 'in', 'with', 'warranty', 'free', 'fast',
             'ship', 'shipping', 'us', 'usa', 'gaming', 'pc', 'computer', 'desktop', 'black', 'mm', 'gen',
-            'and', 'series', 'edition', 'inch'],
+            'and', 'series', 'edition', 'inch',
+            'delivery', 'fedex', 'dhl', 'or'],
         'cpu' => ['processor', 'cpu', 'unlocked', 'core', 'cores', 'thread', 'threads', 'socket', 'lga', 'am4', 'am5', 'ghz', 'generation',
             'up', 'to', 'max', 'turbo', 'boost', 'cache', 'l3', 'mb', 'tdp',
             'graphics', 'quad', 'dual', 'hexa', 'octa', 'six', 'eight', 'nib', 'tray', 'zen', 'ryzen'],
@@ -79,7 +81,7 @@ class PartMatcher
     // eBay cuts titles at this length, often in the middle of a word
     private const CUT_TITLE = 75;
 
-    /** @var array<int, array{memory: ?string, gb: ?float, modules: int, chipset: string, maker: string, makerWords: list<string>, codes: list<list<string>>}> by id of the part */
+    /** @var array<int, array{memory: ?string, gb: ?float, modules: int, chipset: string, alike: ?string, maker: string, makerWords: list<string>, codes: list<list<string>>}> by id of the part */
     private array $parts = [];
 
     public function __construct(private string $kind)
@@ -105,11 +107,53 @@ class PartMatcher
                 'gb' => $kind === 'gpu' ? $part->memory_gb : null,
                 'modules' => $kind === 'memory' ? (int) $part->modules : 1,
                 'chipset' => $kind === 'board' ? strtolower((string) $part->chipset) : '',
+                'alike' => $this->alike($part),
                 'maker' => $this->maker($maker),
                 'makerWords' => preg_split('/[^a-z0-9]+/', strtolower($maker)),
                 'codes' => array_values(array_filter(array_map($this->words(...), array_filter(preg_replace('/\s*\(rev\..*?\)/i', '', $codes))),
                     fn (array $words) => strlen(implode('', $words)) >= self::SHORTEST_CODE)),
             ];
+        }
+        if ($kind === 'board') {
+            $this->addShortNames();
+        }
+    }
+
+    /**
+     * What parts that may replace each other share, in words to search for; null when it is not known.
+     * The memory of boards and cards is compared besides, see alikeTo().
+     */
+    private function alike(Model $part): ?string
+    {
+        return match ($this->kind) {
+            'board' => $part->chipset && $part->memory_type ? $part->chipset : null,
+            'gpu' => $part->gpu && $part->memory_gb ? implode(' ', $this->words($part->gpu)) : null,
+            'psu' => $part->watts ? "{$part->watts}W power supply" : null,
+            'cooler' => $part->radiator_mm ? "$part->radiator_mm liquid cooler" : null,
+            default => null,
+        };
+    }
+
+    /** Sellers leave out the series: "Z790M-PLUS D5 V20" of "BATTLE-AX Z790M-PLUS D5 V20", if the maker has no other such board. */
+    private function addShortNames(): void
+    {
+        $names = [];
+        foreach ($this->parts as $id => $part) {
+            $code = $part['codes'][0] ?? [];
+            $model = array_key_first(array_filter($code, fn (string $word) => $part['chipset'] !== '' && str_starts_with($word, $part['chipset'])));
+            if ($code !== []) {
+                $short = array_slice($code, $model ?? 0);
+                $names[$part['maker'].' '.implode(' ', $short)][implode(' ', $code)][$id] = $short;
+            }
+        }
+        foreach ($names as $boards) {
+            foreach (count($boards) === 1 ? current($boards) : [] as $id => $short) {
+                $telling = array_filter(array_slice($short, 1), fn (string $word) => ! in_array($word, [...self::TITLE_WORDS[''], ...self::TITLE_WORDS['board']], true)
+                    && ! preg_match(self::TITLE_NUMBERS, $word)); // "B650M GAMING" may be any board
+                if ($telling && $short !== $this->parts[$id]['codes'][0]) {
+                    $this->parts[$id]['codes'][] = $short;
+                }
+            }
         }
     }
 
@@ -161,6 +205,34 @@ class PartMatcher
         return $code === null ? null : implode(' ', $code[0] === $part['maker'] ? $code : array_filter([$part['maker'], ...$code]));
     }
 
+    /** The same in fewer words, without the maker: finds listings that leave something out, and also those of other parts. */
+    public function shortWords(int $id): ?string
+    {
+        $codes = $this->parts[$id]['codes'] ?? [];
+
+        return $codes === [] ? null : implode(' ', $this->kind === 'gpu' ? $this->withoutMemory($codes[0]) : ($this->kind === 'board' ? end($codes) : $codes[0]));
+    }
+
+    /** What to search for to find parts of the same maker that may replace this one, or null for kinds without such. */
+    public function alikeWords(int $id): ?string
+    {
+        $part = $this->parts[$id] ?? null;
+
+        return isset($part['alike']) && $part['maker'] !== '' ? "$part[maker] $part[alike]" : null;
+    }
+
+    /** @return list<int> the parts that alikeWords() is about, without this one and its revisions */
+    public function alikeTo(int $id): array
+    {
+        $same = fn (array $part) => [$part['maker'], $part['alike'], $part['memory'], $part['gb']];
+        $one = $this->parts[$id] ?? null;
+        if (! isset($one['alike'], $one['codes'][0])) {
+            return [];
+        }
+
+        return array_keys(array_filter($this->parts, fn (array $part) => $same($part) === $same($one) && ($part['codes'][0] ?? null) !== $one['codes'][0]));
+    }
+
     /**
      * The same as find() for a title that a seller made up: the maker is
      * somewhere in it, and the name is among words that only describe the part.
@@ -194,7 +266,7 @@ class PartMatcher
                 }
                 $length = count($code);
                 $others = $length >= $longest ? $this->others($code, $name) : null;
-                if ($others !== null && (in_array($this->kind, self::BY_CODE_ONLY, true) ? $this->endsThere($code, $title, $part) : $this->onlyDescribe($others, $part, $cutWord))) {
+                if ($others !== null && (in_array($this->kind, self::BY_CODE_ONLY, true) ? $this->endsThere($code, $title, $part) : $this->onlyDescribe($others, $code, $part, $cutWord))) {
                     $found = $length > $longest ? [$id] : [...$found, $id];
                     $longest = $length;
                 }
@@ -213,10 +285,15 @@ class PartMatcher
             && ! ($part['modules'] > 1 && preg_match('/\b1\s*x\s*\d/i', $title));
     }
 
-    /** @param  list<string>  $words  of a title without the name */
-    private function onlyDescribe(array $words, array $part, ?string $cutWord): bool
+    /**
+     * @param  list<string>  $words  of a title without the name
+     * @param  list<string>  $code  the name
+     */
+    private function onlyDescribe(array $words, array $code, array $part, ?string $cutWord): bool
     {
-        $known = [...self::TITLE_WORDS[''], ...self::TITLE_WORDS[$this->kind], ...$part['makerWords'], $part['chipset'], ...array_merge(...$part['codes'])];
+        // the words left out of a short name of a board may be a variant's: "Z790M-PLUS AX" is not "BATTLE-AX Z790M-PLUS"
+        $names = $this->kind === 'board' ? $code : array_merge(...$part['codes']);
+        $known = [...self::TITLE_WORDS[''], ...self::TITLE_WORDS[$this->kind], ...$part['makerWords'], $part['chipset'], ...$names];
         foreach ($words as $word) {
             $isKnown = in_array($word, $known, true) || preg_match(self::TITLE_NUMBERS, $word)
                 || ($this->kind === 'cpu' && preg_match(self::CPU_NUMBERS, $word))

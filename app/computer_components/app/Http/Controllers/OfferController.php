@@ -31,7 +31,11 @@ class OfferController extends Controller
         }
 
         // nobody but us keeps the listings: eBay limits their age
-        return response()->view(theme_path('frontend', 'partials.offers'), ['offers' => $offers, 'part' => $part])
+        return response()->view(theme_path('frontend', 'partials.offers'), [
+            'offers' => $offers,
+            'part' => $part,
+            'models' => $model::findMany(array_filter(array_column($offers ?? [], 'similar')))->keyBy('id'),
+        ])
             ->header('Cache-Control', 'no-store')->header('X-Robots-Tag', 'noindex');
     }
 }

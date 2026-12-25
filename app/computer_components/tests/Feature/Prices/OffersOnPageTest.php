@@ -48,14 +48,14 @@ class OffersOnPageTest extends TestCase
 
     public function test_no_offers_and_no_answer(): void
     {
-        $this->answer(Http::sequence()->push(['total' => 0])->push([], 500));
+        $this->answer(Http::sequence()->push(['total' => 0])->push(['total' => 0])->push([], 500));
         $this->offers()->assertOk()->assertSee('We found no new one on eBay');
-        Cache::forget("ebay-offers-cpu-{$this->cpu->id}");
+        Cache::forget("ebay-offers-2-cpu-{$this->cpu->id}");
         $this->offers()->assertOk()->assertSee('eBay does not answer now')->assertSee('Search eBay yourself');
         $sent = count(Http::recorded());
         $this->offers()->assertOk()->assertSee('eBay does not answer now');
         Http::assertSentCount($sent); // it rests for a minute
-        Cache::put("ebay-offers-cpu-{$this->cpu->id}", []);
+        Cache::put("ebay-offers-2-cpu-{$this->cpu->id}", []);
         $this->offers()->assertSee('We found no new one'); // what is known is shown meanwhile
         $this->get('/processors/999999/offers')->assertNotFound();
     }

@@ -27,6 +27,8 @@
 .offer-price { flex: none; text-align: right; }
 .offer-price strong { margin-right: .6rem; }
 .offer-price span { color: var(--muted); font-size: .9375rem; }
+.offers .offer-note { display: block; color: var(--muted); font-size: .9375rem; }
+.offers-place h3 { margin: 1.25rem 0 .5rem; font-size: 1.15rem; font-weight: 700; }
 
 @media (max-width: 44rem) {
     .offers li { flex-direction: column; }

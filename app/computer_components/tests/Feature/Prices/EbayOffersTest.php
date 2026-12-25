@@ -6,6 +6,7 @@ use App\Models\Cpu;
 use App\Models\GraphicsCard;
 use App\Models\Manufacturer;
 use App\Models\Memory;
+use App\Models\Motherboard;
 use App\Services\Prices\EbayOffers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -121,6 +122,39 @@ class EbayOffersTest extends TestCase
         $this->assertSame(['current'], DB::table('cache')->pluck('key')->all());
     }
 
+    public function test_other_countries_and_then_similar_models(): void
+    {
+        $maker = Manufacturer::forceCreate(['name' => 'COLORFUL'])->id;
+        $board = fn (string $title, string $memory = 'DDR5') => Motherboard::forceCreate(['manufacturer_id' => $maker, 'title' => $title, 'model' => $title,
+            'orig_id' => $title, 'link' => $title, 'socket' => 'LGA1700', 'chipset' => 'Z790', 'memory_type' => $memory])->id;
+        $board('BATTLE-AX Z790M-PLUS D4 V20', 'DDR4');
+        $plus = $board('BATTLE-AX Z790M-PLUS D5 V20');
+        $ak = $board('BATTLE-AX Z790AK-PLUS D5 V20');
+        $china = ['itemLocation' => ['country' => 'CN']];
+        $abroad = Http::response(['itemSummaries' => [
+            $this->item('New Colorful BATTLE-AX Z790M-PLUS D5 V20 LGA1700 mATX Motherboard FedEx or DHL', 308, 0, $china),
+            $this->item('New COLORFUL Z790M-PLUS D5 V20 mainboard delivery fast', 299, 0, $china), // without the series
+            $this->item('New COLORFUL Z790M-PLUS D4 V20 mainboard', 200, 0, $china),
+            $this->item('New COLORFUL Z790M-PLUS D5 V20 AX mainboard', 250, 0, $china), // another variant, not the end of "BATTLE-AX"
+            $this->item('ASUS PRIME Z790M-PLUS D5 V20', 190, 0),
+            $this->item('IO Shield for COLORFUL Z790M-PLUS D5 V20', 9, 0),
+        ]]);
+        Http::fake(['*/token' => Http::response(['access_token' => 'token', 'expires_in' => 7200]),
+            '*item_summary*' => fn ($request) => str_contains($request['filter'], 'itemLocationCountry') ? Http::response(['total' => 0]) : $abroad]);
+        $offers = fn (int $id) => array_map(fn ($o) => [$o['price'], $o['country'], $o['similar']], app(EbayOffers::class)->of('board', $id));
+
+        $this->assertSame([[299.0, 'CN', null], [308.0, 'CN', null]], $offers($plus));
+        Http::assertSentCount(3);
+        $this->assertSame([[299.0, 'CN', $plus]], $offers($ak)); // the cheapest of the model, not the board for DDR4
+        $this->assertSame(['colorful battle ax z790ak plus d5 v20', 'z790ak plus d5 v20', 'colorful Z790'],
+            Http::recorded(fn ($r) => str_contains($r->url(), 'item_summary'))->map(fn ($pair) => $pair[0]['q'])->slice(-3)->values()->all());
+
+        config(['themes.frontend' => 'computer_components']);
+        $this->get("/motherboards/$ak/offers")->assertOk()->assertSeeInOrder(['Similar models', 'Other Z790 boards of the same maker with DDR5 memory',
+            'It is the', "/motherboards/$plus-colorful-battle-ax-z790m-plus-d5-v20", '$299.00', 'Ships from China', 'import duty']);
+        $this->get("/motherboards/$plus/offers")->assertOk()->assertSee('Ships from China')->assertDontSee('Similar models');
+    }
+
     public function test_it_asks_again_when_the_connection_breaks(): void
     {
         Http::fake(['*/token' => Http::response(['access_token' => 'token', 'expires_in' => 7200]), '*item_summary*' => Http::sequence()
@@ -139,7 +173,7 @@ class EbayOffersTest extends TestCase
     public function test_failures_are_told_and_not_remembered(): void
     {
         Http::fake(['*/token' => Http::response(['access_token' => 'token', 'expires_in' => 7200]),
-            '*item_summary*' => Http::sequence()->push(['errors' => [['message' => 'Insufficient permissions']]], 403)->push(['total' => 0])]);
+            '*item_summary*' => Http::sequence()->push(['errors' => [['message' => 'Insufficient permissions']]], 403)->whenEmpty(Http::response(['total' => 0]))]);
         $this->artisan("app:ebay-offers gpu {$this->card}")->assertFailed()->expectsOutputToContain('eBay answered 403: Insufficient permissions');
         $this->artisan("app:ebay-offers gpu {$this->card}")->assertSuccessful()->expectsOutputToContain('no offers');
         $this->artisan('app:ebay-offers tv 1')->assertFailed();
