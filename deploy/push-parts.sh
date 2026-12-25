@@ -16,7 +16,7 @@ echo "1/3 Reading the parts"
 docker exec computer_components.app-db-container sh -c 'MYSQL_PWD=$MYSQL_PASSWORD exec mariadb-dump -u "$MYSQL_USER" --single-transaction --no-tablespaces "$MYSQL_DATABASE" '"$(echo $tables)" | gzip > "$dump"
 
 echo "2/3 Sending the photos"
-rsync -a --delete ../app/computer_components/public/thumbs/ "$server:$folder/thumbs/"
+tar -c -C ../app/computer_components/public/thumbs . | ssh "$server" "tar -x --no-same-owner -C $folder/thumbs"
 
 echo "3/3 Replacing the parts on the server"
 scp -q "$dump" "$server:$folder/parts.sql.gz"

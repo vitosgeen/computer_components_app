@@ -27,6 +27,7 @@ COPY --from=vendor /app/vendor ./vendor
 RUN npm run build
 
 FROM php AS site
+LABEL project=computer-components
 WORKDIR /var/www/html
 COPY --from=vendor /app ./
 COPY --from=assets /app/public/build ./public/build

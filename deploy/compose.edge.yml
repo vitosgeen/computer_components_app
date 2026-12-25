@@ -1,0 +1,13 @@
+# For a server where another Caddy already holds the ports 80 and 443 and reaches the sites through the network "edge".
+# make-env.sh turns it on by itself. That Caddy needs:
+#   ssfe.pro {
+#       reverse_proxy computer-components-web:80
+#   }
+services:
+  computer-components-web:
+    ports: !reset []
+    networks: [default, edge]
+
+networks:
+  edge:
+    external: true

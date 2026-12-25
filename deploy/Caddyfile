@@ -1,9 +1,18 @@
+{
+	servers {
+		# another Caddy may stand before this one, see compose.edge.yml
+		trusted_proxies static private_ranges
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 	header {
 		X-Content-Type-Options nosniff
 		X-Frame-Options SAMEORIGIN
 		Referrer-Policy strict-origin-when-cross-origin
+		# "noindex" hides the site from search engines; pages may ask for it themselves too
+		?X-Robots-Tag {$ROBOTS:all}
 		-Server
 		-X-Powered-By
 	}
