@@ -13,8 +13,10 @@ use Throwable;
 /** Searches eBay's listings, https://developer.ebay.com/api-docs/buy/browse/overview.html */
 class Ebay
 {
+    public const PER_PAGE = 200; // eBay gives no more at once
+
     /** @return list<array> new items that can be bought at once and are delivered to the USA, as eBay describes them */
-    public function search(string $words, bool $fromUsa = true): array
+    public function search(string $words, bool $fromUsa = true, int $page = 1): array
     {
         $token = $this->token();
         $this->countRequest();
@@ -28,7 +30,8 @@ class Ebay
             ->get(config('shops.ebay.url').'/buy/browse/v1/item_summary/search', [
                 'q' => $words,
                 'filter' => 'conditionIds:{1000},buyingOptions:{FIXED_PRICE},deliveryCountry:US'.($fromUsa ? ',itemLocationCountry:US' : ''),
-                'limit' => 200,
+                'limit' => self::PER_PAGE,
+                'offset' => ($page - 1) * self::PER_PAGE,
             ])->throw()->json())['itemSummaries'] ?? []; // there is no such field when nothing is found
     }
 
@@ -64,11 +67,21 @@ class Ebay
     /** eBay allows a number of requests a day; what is above it would only be refused. */
     private function countRequest(): void
     {
-        $day = 'ebay-requests-'.now()->toDateString();
+        $day = self::day();
         Cache::add($day, 0, now()->addDays(2));
         if (Cache::increment($day) > config('shops.ebay.requests_a_day')) {
             throw new RuntimeException("Today's requests to eBay are used up");
         }
+    }
+
+    public function requestsToday(): int
+    {
+        return (int) Cache::get(self::day(), 0);
+    }
+
+    private static function day(): string
+    {
+        return 'ebay-requests-'.now()->toDateString();
     }
 
     private function answer(callable $request): array

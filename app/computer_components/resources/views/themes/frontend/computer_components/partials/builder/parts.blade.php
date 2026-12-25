@@ -60,7 +60,10 @@
                                 @if ($maker)
                                     <span class="part-maker">{{ $maker }}</span>
                                 @endif
-                                <a class="part-title" href="{{ \App\Services\Builder\PartPage::url($part, $build->ids()) }}">{{ $title }}</a>
+                                <a class="part-title" id="part-{{ $part->id }}" href="{{ \App\Services\Builder\PartPage::url($part, $build->ids()) }}">{{ $title }}</a>
+                                @if (config('shops.ebay.client_id'))
+                                    <span class="part-price"><a hidden aria-describedby="part-{{ $part->id }}" data-price="{{ route('part.price', ['kind' => array_search($step, \App\Services\Builder\PartPage::KINDS, true), 'part' => $part->id]) }}" href="{{ \App\Services\Builder\PartPage::url($part, $build->ids()) }}#offers"></a></span>
+                                @endif
                                 @if ($step === 'memory' && $build->isForOtherCpu($part->note))
                                     @include(theme_path('frontend', 'partials.builder.status'), ['status' => 'other-cpu', 'short' => true])
                                 @endif

@@ -19,6 +19,9 @@
 @section('title', "$heading$number | BuildYourPC")
 
 @push('head')
+    @if (config('shops.ebay.client_id'))
+        <script src="{{ theme_asset('js/prices.js') }}" defer></script>
+    @endif
     <meta name="description" content="{{ $about }}">
     @if ($indexed)
         <link rel="canonical" href="{{ PartSections::url($step, $section, $number ? ['page' => $parts->currentPage()] : []) }}">

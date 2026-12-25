@@ -88,6 +88,10 @@
 .parts-board td, .parts-cooler td, .parts-gpu td, .parts-psu td, .parts-case td { white-space: nowrap; }
 .parts .is-chosen { background: var(--accent-soft); }
 .part { display: flex; align-items: center; gap: 1rem; }
+.part-price { display: block; min-height: 1.5em; font-size: .9375rem; line-height: 1.5; } /* the line is kept, so that the list does not jump when the price comes */
+.part-price a { color: var(--muted); text-decoration: none; }
+.part-price a:hover { text-decoration: underline; }
+.part-price strong { color: var(--ink); }
 /* the manufacturer's mark is seen until the photo is loaded; without scripts the photo lies over it at once */
 .part-photo { display: grid; flex: 0 0 4rem; height: 4rem; }
 .part-photo > * { grid-area: 1 / 1; min-width: 0; min-height: 0; }

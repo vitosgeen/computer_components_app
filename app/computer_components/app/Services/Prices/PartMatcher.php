@@ -221,6 +221,14 @@ class PartMatcher
         return isset($part['alike']) && $part['maker'] !== '' ? "$part[maker] $part[alike]" : null;
     }
 
+    /** @return list<int> all parts that have the same alikeWords() */
+    public function groupOf(int $id): array
+    {
+        $words = $this->alikeWords($id);
+
+        return $words === null ? [] : array_values(array_filter(array_keys($this->parts), fn (int $other) => $this->alikeWords($other) === $words));
+    }
+
     /** @return list<int> the parts that alikeWords() is about, without this one and its revisions */
     public function alikeTo(int $id): array
     {

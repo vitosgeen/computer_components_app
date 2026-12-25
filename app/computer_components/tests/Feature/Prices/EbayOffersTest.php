@@ -113,6 +113,50 @@ class EbayOffersTest extends TestCase
         $this->assertSame([], $prices('memory', $memory));
     }
 
+    public function test_a_list_asks_once_for_all_cards_of_the_maker_with_the_chip(): void
+    {
+        $oc = GraphicsCard::where('name', 'like', '% OC')->sole()->id;
+        $slim = GraphicsCard::forceCreate(['manufacturer_id' => Manufacturer::first()->id, 'link' => 'slim', 'name' => 'GeForce RTX 4070 GAMING SLIM 12G',
+            'gpu' => 'RTX 4070', 'memory_gb' => 12, 'memory_type' => 'GDDR6X'])->id;
+        $name = 'MSI GeForce RTX 4070 VENTUS 2X 12G';
+        $this->listings([
+            $this->item("$name Graphics Card", 500, 0, ['itemLocation' => ['country' => 'CN']]),
+            $this->item("$name Video Card", 550, 0, ['itemLocation' => ['country' => 'US']]),
+            $this->item("$name OC Graphics Card", 480, 0, ['itemLocation' => ['country' => 'CN']]),
+        ]);
+        $ebay = app(EbayOffers::class);
+        $this->assertFalse($ebay->knownInList('gpu', $oc));
+        $rows = array_map(fn (int $id) => array_map(fn ($o) => [$o['price'], $o['similar']], $ebay->inList('gpu', $id)), [$this->card, $oc, $slim]);
+        $this->assertSame([[[550.0, null]], [[480.0, null]], [[480.0, $oc]]], $rows); // from the USA first, else from abroad, else a similar one
+        Http::assertSentCount(2); // the token and one search
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'item_summary') && $r['q'] === 'msi rtx 4070');
+        $this->assertTrue($ebay->knownInList('gpu', $oc));
+        $this->assertFalse($ebay->known('gpu', $oc)); // the page of the part searches for more offers
+
+        $this->travel(6)->hours();
+        $this->assertFalse($ebay->knownInList('gpu', $oc));
+    }
+
+    public function test_a_list_reads_three_pages_at_most(): void
+    {
+        $this->listings(array_fill(0, 200, $this->item('MSI GeForce RTX 4070 VENTUS 2X 12G', 500)));
+        app(EbayOffers::class)->inList('gpu', $this->card);
+        Http::assertSentCount(4);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'item_summary') && (int) $r['offset'] === 400);
+    }
+
+    public function test_a_waiting_row_does_not_repeat_a_search_that_failed(): void
+    {
+        $this->listings([]);
+        Cache::put('ebay-pause', true, 60);
+        try {
+            app(EbayOffers::class)->inList('gpu', $this->card);
+            $this->fail('It asked eBay');
+        } catch (RuntimeException) {
+            Http::assertNothingSent();
+        }
+    }
+
     public function test_expired_listings_are_deleted(): void
     {
         $row = fn (string $key, int $seconds) => DB::table('cache')->insert(['key' => $key, 'value' => 'x', 'expiration' => now()->getTimestamp() + $seconds]);

@@ -2,7 +2,10 @@
 
 namespace App\Services\Prices;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use RuntimeException;
 
 /**
  * Listings of one part on eBay. They are asked for when somebody looks at the part and are not kept in the prices table:
@@ -11,6 +14,9 @@ use Illuminate\Support\Facades\Cache;
 class EbayOffers
 {
     private const SHOWN = 3;
+
+    // more pages of a group add almost nothing
+    private const GROUP_PAGES = 3;
 
     // listings cheaper than this share of the middle one are usually a box, a spare part or a trick
     private const SUSPICIOUS = 0.5;
@@ -30,6 +36,17 @@ class EbayOffers
         return "ebay-offers-2-$kind-$id";
     }
 
+    private static function listKey(string $kind, int $id): string
+    {
+        return "ebay-list-1-$kind-$id";
+    }
+
+    /** An open list keeps the prices for half an hour more (prices.js). */
+    private static function keptUntil(): Carbon
+    {
+        return now()->addHours(config('shops.ebay.keep_hours'))->subMinutes(30);
+    }
+
     /** Whether the offers are at hand and eBay will not be asked. */
     public function known(string $kind, int $id): bool
     {
@@ -43,7 +60,7 @@ class EbayOffers
      */
     public function of(string $kind, int $id): array
     {
-        return Cache::remember(self::key($kind, $id), now()->addHours(config('shops.ebay.keep_hours')), function () use ($kind, $id) {
+        return Cache::remember(self::key($kind, $id), self::keptUntil(), function () use ($kind, $id) {
             $matcher = new PartMatcher($kind);
             $words = $matcher->searchWords($id);
 
@@ -54,22 +71,91 @@ class EbayOffers
 
             return $this->choose($kind, $this->ebay->search($words), $isThePart)
                 ?: $this->choose($kind, $this->ebay->search($matcher->shortWords($id), false), $isThePart)
-                ?: $this->similar($kind, $id, $matcher);
+                ?: (($alike = $matcher->alikeTo($id)) && ($group = $matcher->alikeWords($id)) !== null
+                    ? $this->similar($kind, $this->recognize($this->ebay->search($group, false), $matcher), $alike) : []);
         });
     }
 
-    private function similar(string $kind, int $id, PartMatcher $matcher): array
+    /** Whether inList() has its answer at hand. */
+    public function knownInList(string $kind, int $id): bool
     {
-        $words = $matcher->alikeWords($id);
-        $alike = $words === null ? [] : $matcher->alikeTo($id);
-        if ($alike === []) {
-            return [];
+        return $this->known($kind, $id) || Cache::has(self::listKey($kind, $id));
+    }
+
+    /**
+     * The same as of() for a row of a list, with few requests: one search for the maker and the chipset answers for all such boards at
+     * once. It misses little that a search for the part itself would find. Kinds without such groups are searched for one by one.
+     *
+     * @throws LockTimeoutException when another search for the group takes too long
+     */
+    public function inList(string $kind, int $id): array
+    {
+        $ready = fn () => Cache::get(self::key($kind, $id)) ?? Cache::get(self::listKey($kind, $id));
+        if (($offers = $ready()) !== null) {
+            return $offers;
         }
+        $matcher = new PartMatcher($kind);
+        $words = $matcher->alikeWords($id);
+        if ($words === null) {
+            return $this->of($kind, $id);
+        }
+
+        // the rows of a list ask at the same moment: one of them searches, the others wait for its answer
+        return Cache::lock('ebay-group-'.md5("$kind $words"), 60)->block(20, function () use ($ready, $kind, $id, $matcher, $words) {
+            if (($offers = $ready()) !== null) {
+                return $offers;
+            }
+            if (Cache::has('ebay-pause')) {
+                throw new RuntimeException('eBay did not answer the search before this one');
+            }
+            $all = $this->ofGroup($kind, $matcher->groupOf($id), $matcher, $words);
+            $keys = array_map(fn (int $part) => self::listKey($kind, $part), array_keys($all));
+            Cache::putMany(array_combine($keys, $all), self::keptUntil());
+
+            return $all[$id];
+        });
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, list<array>> the cheapest offer of each part, or those of the similar ones
+     */
+    private function ofGroup(string $kind, array $ids, PartMatcher $matcher, string $words): array
+    {
+        $found = [];
+        for ($page = 1; $page <= self::GROUP_PAGES; $page++) {
+            $items = $this->ebay->search($words, false, $page);
+            array_push($found, ...$this->recognize($items, $matcher));
+            if (count($items) < Ebay::PER_PAGE) {
+                break;
+            }
+        }
+        $isUsa = fn (array $item) => ($item['itemLocation']['country'] ?? '') === 'US';
+        $all = [];
+        foreach ($ids as $id) {
+            $items = array_column(array_filter($found, fn (array $one) => in_array($id, $one['parts'], true)), 'item');
+            $offers = $this->choose($kind, array_filter($items, $isUsa), fn () => true) ?: $this->choose($kind, $items, fn () => true);
+            $all[$id] = array_slice($offers ?: $this->similar($kind, $found, $matcher->alikeTo($id)), 0, 1);
+        }
+
+        return $all;
+    }
+
+    /** @return list<array{item: array, parts: list<int>}> the listings that are surely of our parts */
+    private function recognize(array $items, PartMatcher $matcher): array
+    {
+        $found = array_map(fn (array $item) => ['item' => $item, 'parts' => $matcher->findInTitle((string) ($item['title'] ?? ''))], $items);
+
+        return array_values(array_filter($found, fn (array $one) => $one['parts'] !== []));
+    }
+
+    /** @param  list<int>  $alike */
+    private function similar(string $kind, array $found, array $alike): array
+    {
         $listings = [];
-        foreach ($this->ebay->search($words, false) as $item) {
-            $found = $matcher->findInTitle((string) ($item['title'] ?? ''));
-            if ($found && ! array_diff($found, $alike)) { // it may not be a board for another memory as well
-                $listings[min($found)][] = $item;
+        foreach ($found as ['item' => $item, 'parts' => $parts]) {
+            if (! array_diff($parts, $alike)) { // it may not be a board for another memory as well
+                $listings[min($parts)][] = $item;
             }
         }
         $offers = [];

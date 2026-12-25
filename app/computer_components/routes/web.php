@@ -26,6 +26,7 @@ Route::get('/builds/{build}', [SavedBuildController::class, 'show'])->where('bui
 Route::delete('/builds/{build}', [SavedBuildController::class, 'destroy'])->whereNumber('build')->middleware(['auth', 'can:admin'])->name('builds.destroy');
 Route::get('/{kind}/{part}', [PartController::class, 'show'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}(-.*)?')->name('part');
 Route::get('/{kind}/{part}/offers', [OfferController::class, 'ebay'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}')->middleware('throttle:60,1')->name('part.offers');
+Route::get('/{kind}/{part}/price', [OfferController::class, 'price'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}')->middleware('throttle:120,1,price')->name('part.price');
 Route::get('/{kind}/{section?}', [PartController::class, 'index'])->whereIn('kind', array_keys(PartPage::KINDS))->where('section', PartSections::SLUG)->name('parts');
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots']);

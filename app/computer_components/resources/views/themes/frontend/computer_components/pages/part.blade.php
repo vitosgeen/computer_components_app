@@ -85,7 +85,7 @@
     </div>
 
     @if (config('shops.ebay.client_id'))
-        <section>
+        <section id="offers">
             <h2>Offers on eBay</h2>
             <div class="offers-place" data-offers="{{ route('part.offers', ['kind' => array_search($slot, PartPage::KINDS, true), 'part' => $part->id]) }}">
                 <p class="lead-text">Looking for offers…</p>

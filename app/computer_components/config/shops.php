@@ -11,6 +11,7 @@ return [
         'campaign' => env('EBAY_CAMPAIGN_ID'), // of the eBay Partner Network, for the commission
         'keep_hours' => 5, // their terms: a listing may not be older than 6 hours
         'requests_a_day' => 4500, // of the 5000 they allow
+        'requests_in_lists' => 3000, // the prices in the lists stop here, the rest is for the pages of parts
     ],
     'bestbuy' => [
         'name' => 'Best Buy',

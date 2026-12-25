@@ -18,6 +18,9 @@
 @section('title', $headings[$step] . ' | BuildYourPC')
 
 @push('head')
+    @if (config('shops.ebay.client_id'))
+        <script src="{{ theme_asset('js/prices.js') }}" defer></script>
+    @endif
     @if (request()->query())
         <meta name="robots" content="noindex, follow">
     @endif

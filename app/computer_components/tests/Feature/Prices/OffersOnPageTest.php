@@ -3,6 +3,8 @@
 namespace Tests\Feature\Prices;
 
 use App\Models\Cpu;
+use App\Models\GraphicsCard;
+use App\Models\Manufacturer;
 use App\Services\Builder\PartPage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -58,6 +60,67 @@ class OffersOnPageTest extends TestCase
         Cache::put("ebay-offers-2-cpu-{$this->cpu->id}", []);
         $this->offers()->assertSee('We found no new one'); // what is known is shown meanwhile
         $this->get('/processors/999999/offers')->assertNotFound();
+    }
+
+    public function test_prices_in_lists(): void
+    {
+        $card = GraphicsCard::forceCreate(['manufacturer_id' => Manufacturer::forceCreate(['name' => 'MSI'])->id, 'link' => 'x',
+            'name' => 'GeForce RTX 4070 VENTUS', 'gpu' => 'RTX 4070', 'memory_gb' => 12, 'memory_type' => 'GDDR6X']);
+        $row = 'data-price="'.url("/graphics-cards/$card->id/price").'"';
+        foreach (['/graphics-cards', '/builder?step=gpu'] as $list) {
+            $this->get($list)->assertOk()->assertSee($row, false)->assertSee('js/prices.js')->assertSee(PartPage::url($card).'#offers', false);
+        }
+        Http::assertNothingSent();
+        $offer = ['title' => 'x', 'price' => 1100.5, 'shipping' => 0.0, 'url' => 'https://ebay.test/1', 'country' => 'US', 'similar' => null];
+        foreach ([
+            '$1,100.50 on eBay' => [$offer, ['price' => 2000.0] + $offer],
+            '$1,100.50 + $12.99 shipping on eBay, from China' => [['shipping' => 12.99, 'country' => 'CN'] + $offer],
+            'Similar from $1,100.50 + shipping on eBay' => [['shipping' => null, 'similar' => 5] + $offer],
+            'Not found on eBay' => [],
+        ] as $text => $offers) {
+            $this->known($offers);
+            $this->assertSame($text, $this->price());
+        }
+        config(['shops.ebay.client_id' => null]);
+        $this->get('/graphics-cards')->assertOk()->assertSee('VENTUS')->assertDontSee('eBay')->assertDontSee('data-price')->assertDontSee('prices.js');
+    }
+
+    public function test_lists_leave_requests_for_the_pages_of_parts(): void
+    {
+        $this->answer(Http::response(['total' => 0]));
+        config(['shops.ebay.requests_in_lists' => 0]);
+        $this->assertSame('', $this->price());
+        Http::assertNothingSent();
+        $this->offers()->assertSee('We found no new one');
+        $this->assertSame('Not found on eBay', $this->price()); // what is known costs nothing
+
+        Cache::flush();
+        config(['shops.ebay.requests_in_lists' => 1]);
+        $this->assertSame('Not found on eBay', $this->price());
+        Cache::forget("ebay-offers-2-cpu-{$this->cpu->id}");
+        $this->assertSame('', $this->price());
+    }
+
+    public function test_no_price_when_ebay_does_not_answer(): void
+    {
+        $this->answer(Http::response([], 500));
+        $this->assertSame('', $this->price());
+        $sent = count(Http::recorded());
+        $this->assertSame('', $this->price());
+        Http::assertSentCount($sent);
+        $this->get('/processors/999999/price')->assertNotFound();
+    }
+
+    private function price(): string
+    {
+        $html = $this->get("/processors/{$this->cpu->id}/price")->assertOk()->assertHeader('X-Robots-Tag', 'noindex')->getContent();
+
+        return trim(preg_replace('/\s+/', ' ', strip_tags($html)));
+    }
+
+    private function known(array $offers): void
+    {
+        Cache::put("ebay-offers-2-cpu-{$this->cpu->id}", $offers);
     }
 
     private function offers()
