@@ -4,6 +4,7 @@ use App\Http\Controllers\BuilderController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ManufacturerController;
+use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PartController;
 use App\Http\Controllers\ProfileController;
@@ -24,6 +25,7 @@ Route::post('/builds', [SavedBuildController::class, 'store'])->middleware('thro
 Route::get('/builds/{build}', [SavedBuildController::class, 'show'])->where('build', '[0-9]{1,9}(-.*)?')->name('builds.show');
 Route::delete('/builds/{build}', [SavedBuildController::class, 'destroy'])->whereNumber('build')->middleware(['auth', 'can:admin'])->name('builds.destroy');
 Route::get('/{kind}/{part}', [PartController::class, 'show'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}(-.*)?')->name('part');
+Route::get('/{kind}/{part}/offers', [OfferController::class, 'ebay'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}')->middleware('throttle:60,1')->name('part.offers');
 Route::get('/{kind}/{section?}', [PartController::class, 'index'])->whereIn('kind', array_keys(PartPage::KINDS))->where('section', PartSections::SLUG)->name('parts');
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots']);

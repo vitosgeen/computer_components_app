@@ -17,7 +17,7 @@ class SitemapController extends Controller
 
     public function robots(): Response
     {
-        return response("User-agent: *\nDisallow:\n\nSitemap: ".route('sitemap')."\n")->header('Content-Type', 'text/plain; charset=UTF-8');
+        return response("User-agent: *\nDisallow: /*/offers$\n\nSitemap: ".route('sitemap')."\n")->header('Content-Type', 'text/plain; charset=UTF-8');
     }
 
     public function sitemap(PartsCatalog $catalog, PartSections $sections): Response

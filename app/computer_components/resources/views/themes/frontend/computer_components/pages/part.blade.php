@@ -31,6 +31,9 @@
     <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/part.css') }}">
+    @if (config('shops.ebay.client_id'))
+        <script src="{{ theme_asset('js/offers.js') }}" defer></script>
+    @endif
 @endpush
 
 @section('content')
@@ -80,6 +83,16 @@
             </p>
         </div>
     </div>
+
+    @if (config('shops.ebay.client_id'))
+        <section>
+            <h2>Offers on eBay</h2>
+            <div class="offers-place" data-offers="{{ route('part.offers', ['kind' => array_search($slot, PartPage::KINDS, true), 'part' => $part->id]) }}">
+                <p class="lead-text">Looking for offers…</p>
+                <noscript><p>The offers need JavaScript. <a href="https://www.ebay.com/sch/i.html?_nkw={{ rawurlencode($name) }}" rel="nofollow noopener">Search eBay yourself</a></p></noscript>
+            </div>
+        </section>
+    @endif
 
     @foreach ($lists as $listed => $list)
         @continue($others && ! $list['total'])

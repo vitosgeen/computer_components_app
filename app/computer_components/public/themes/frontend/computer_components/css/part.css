@@ -20,7 +20,17 @@
 .chips a { display: block; padding: .3rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); color: var(--ink); font-size: .9375rem; text-decoration: none; }
 .chips a:hover { border-color: var(--accent); }
 
+.offers-place { min-height: 13rem; } /* of three offers, so that the page does not jump when they come */
+.offers { max-width: 60rem; margin: 0 0 1rem; padding: 0; border-top: 1px solid var(--line); list-style: none; }
+.offers li { display: flex; justify-content: space-between; gap: .35rem 2rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.offers a { overflow-wrap: anywhere; }
+.offer-price { flex: none; text-align: right; }
+.offer-price strong { margin-right: .6rem; }
+.offer-price span { color: var(--muted); font-size: .9375rem; }
+
 @media (max-width: 44rem) {
+    .offers li { flex-direction: column; }
+    .offer-price { text-align: left; }
     .part-top { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
     .part-picture { max-height: 16rem; aspect-ratio: auto; height: 16rem; }
     .specs div { grid-template-columns: 9rem minmax(0, 1fr); }
