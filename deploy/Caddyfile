@@ -1,0 +1,14 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-X-Powered-By
+	}
+	# the names of these files change together with what is in them
+	@forever path /build/assets/* /thumbs/*
+	header @forever Cache-Control "public, max-age=31536000, immutable"
+	reverse_proxy site:80
+}

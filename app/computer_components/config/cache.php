@@ -103,6 +103,9 @@ return [
     |
     */
 
+    // only plain values are cached, so objects in the cache are never ours
+    'serializable_classes' => false,
+
     'prefix' => env('CACHE_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_cache_'),
 
 ];

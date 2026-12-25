@@ -1,0 +1,73 @@
+# The site on a real server, see README.md
+name: computer-components
+
+x-site: &site
+  image: computer-components:latest
+  restart: unless-stopped
+  env_file: .env
+  depends_on:
+    db: { condition: service_healthy }
+  volumes:
+    - ./thumbs:/var/www/html/public/thumbs:ro
+  logging: &logging
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  web: # https: gets and renews the certificate by itself
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?run make-env.sh first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on: [site]
+    logging: *logging
+
+  site:
+    <<: *site
+    healthcheck:
+      test: curl -fsS -o /dev/null http://localhost/up
+      interval: 30s
+      start_period: 30s
+
+  scheduler: # deletes the listings of eBay after 5 hours, as eBay was promised
+    <<: *site
+    command: su www-data -s /bin/sh -c "php artisan schedule:work"
+
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    command: --innodb-buffer-pool-size=384M
+    environment: &db
+      MARIADB_DATABASE: ${DB_DATABASE}
+      MARIADB_USER: ${DB_USERNAME}
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: healthcheck.sh --connect --innodb_initialized
+      interval: 10s
+      start_period: 60s
+      retries: 10
+    logging: *logging
+
+  backup: # a copy of the database every day, the last 7 are kept in ./backups
+    image: mariadb:11.8
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment: *db
+    volumes:
+      - ./backups:/backups
+      - ./backup.sh:/backup.sh:ro
+    entrypoint: ["bash", "/backup.sh"]
+    logging: *logging
+
+volumes:
+  database:
+  certificates:
