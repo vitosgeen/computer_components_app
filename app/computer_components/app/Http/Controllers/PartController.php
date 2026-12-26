@@ -7,6 +7,7 @@ use App\Models\Memory;
 use App\Models\Motherboard;
 use App\Models\StorageDevice;
 use App\Services\Builder\Build;
+use App\Services\Builder\ChipFacts;
 use App\Services\Builder\PartPage;
 use App\Services\Builder\PartsCatalog;
 use App\Services\Builder\PartSections;
@@ -46,6 +47,9 @@ class PartController extends Controller
         $twin = $other && $section?->filter === 'socket' ? $sections->of($other)->get($section->slug) : null;
         $plain = count($filters) === ($section ? 1 : 0);
 
+        // they stay when the list is filtered, so that the page does not jump
+        $facts = $slot === 'gpu' && $section?->filter === 'chip' && $list['parts']->onFirstPage() ? ChipFacts::of($section->value) : null;
+
         return view(theme_path('frontend', 'pages.parts'), $list + [
             'kind' => ucfirst(PartPage::plural($kind)),
             'step' => $slot,
@@ -60,6 +64,8 @@ class PartController extends Controller
             'about' => $sections->about($slot, $section, $plain ? $list['parts']->total() : ($section->count ?? $catalog->query($slot, $build)->count())),
             'twin' => $twin ? [$other, $twin] : null,
             'indexed' => ! $asked && ($input['sort'] ?? '') === '',
+            'facts' => $facts,
+            'supplies' => $facts ? $sections->of('psu') : null,
             'showAll' => false,
             'names' => PartsCatalog::NAMES,
             'columns' => PartsCatalog::columns($slot, $build),

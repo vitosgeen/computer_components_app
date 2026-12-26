@@ -4,6 +4,8 @@ namespace Tests\Feature\Builder;
 
 use App\Models\GraphicsCard;
 use App\Models\Manufacturer;
+use App\Models\PcCase;
+use App\Models\PowerSupply;
 use App\Services\Builder\PartPage;
 use App\Services\Builder\PartsCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,6 +41,61 @@ class GraphicsCardPagesTest extends TestCase
             ->assertSee('3 graphics cards with the GeForce RTX 5070 chip')->assertDontSee('Prime');
         $this->get('/graphics-cards/nvidia')->assertOk()->assertSee('NVIDIA chips')->assertSee('/graphics-cards/geforce-rtx-5070"', false);
         $this->get('/graphics-cards/asrock')->assertNotFound();
+    }
+
+    public function test_what_the_cards_of_a_chip_need(): void
+    {
+        $msi = Manufacturer::firstWhere('name', 'MSI')->id;
+        foreach ([1, 2, 3] as $i) {
+            PowerSupply::create(['manufacturer_id' => $msi, 'name' => "PSU $i", 'link' => "https://x.test/psu$i", 'watts' => 650]);
+        }
+        foreach ([301, 320, null] as $limit) {
+            PcCase::create(['manufacturer_id' => $msi, 'name' => "Case $limit", 'link' => "https://x.test/case$limit", 'max_gpu_mm' => $limit]);
+        }
+        $this->card('MSI', 'GeForce RTX™ 5070 BIG', ['length_mm' => 338.5, 'psu_w' => 750, 'power_connectors' => '2 x 8-pin']);
+        $this->card('MSI', 'GeForce RTX™ 5070 SILENT', ['power_connectors' => null]);
+        $this->card('ASROCK', 'GeForce RTX™ 5070 HIDDEN', ['length_mm' => 100, 'psu_w' => 100]);
+
+        $page = $this->get('/graphics-cards/geforce-rtx-5070')->assertOk()
+            ->assertSee('<title>GeForce RTX 5070: power supply, card length and connectors | BuildYourPC</title>', false)
+            ->assertSee('content="GeForce RTX 5070: the makers of 4 cards recommend a power supply of 650 to 750 W. The cards are 301 to 338.5 mm long. See which fit your case."', false)
+            ->assertSee('What power supply does the GeForce RTX 5070 need?')->assertSee('650 W for 3 cards')->assertSee('href="'.url('/power-supplies/650w').'"', false)
+            ->assertSee('750 W for 1 card')->assertDontSee('/power-supplies/750w', false)->assertSee('Not stated for 1 card')
+            ->assertSee('1 × 16-pin on 3 cards, 2 × 8-pin on 1 card, not stated for 1 card.')
+            ->assertSee('Shortest, 301 mm')->assertSee('Longest, 338.5 mm')->assertSee('The length is not stated for 1 card.')->assertSee(PartPage::url(GraphicsCard::firstWhere('name', 'like', '%BIG')));
+        $text = preg_replace('/\s+/', ' ', strip_tags($page->getContent()));
+        $this->assertStringContainsString('Of the 2 cases on our list that state it, 0 take the longest of these cards and 2 the shortest.', $text);
+
+        $this->get('/graphics-cards/geforce-rtx-5070?maker='.$msi)->assertOk()->assertSee('What power supply')->assertSee('noindex, follow');
+        foreach (['/graphics-cards', '/graphics-cards/nvidia', '/power-supplies/650w'] as $other) {
+            $this->get($other)->assertOk()->assertDontSee('What power supply');
+        }
+    }
+
+    public function test_cards_that_are_all_alike_or_state_nothing(): void
+    {
+        GraphicsCard::where('gpu', 'GeForce RTX 5070')->update(['length_mm' => 300]);
+        $this->get('/graphics-cards/geforce-rtx-5070')->assertOk()->assertSee('300 mm long')->assertSee('650 W for 3 cards')
+            ->assertSee('Power connectors on the card: 1 × 16-pin.')->assertDontSee('Shortest')->assertDontSee('that state it')->assertDontSee('not stated');
+        PcCase::create(['manufacturer_id' => 2, 'name' => 'Large', 'link' => 'https://x.test/large', 'max_gpu_mm' => 400]);
+        GraphicsCard::where('gpu', 'GeForce RTX 5070')->update(['power_connectors' => null]);
+        GraphicsCard::where('name', 'not like', '%TRIO 1')->update(['psu_w' => 0]);
+        $this->get('/graphics-cards/geforce-rtx-5070')->assertOk()->assertSee('takes even the longest of these cards')->assertDontSee('Power connectors on')
+            ->assertSee('<title>GeForce RTX 5070: power supply and card length | BuildYourPC</title>', false)
+            ->assertSee('the maker of 1 card recommends a power supply of 650 W. The cards are 300 mm long.');
+        GraphicsCard::query()->update(['psu_w' => null]);
+        $this->get('/graphics-cards/geforce-rtx-5070')->assertOk()->assertDontSee('What power supply')
+            ->assertSee('GeForce RTX 5070 graphics cards: size, power connectors and power supply');
+    }
+
+    public function test_the_answers_are_on_the_first_page_only(): void
+    {
+        foreach (range(4, 60) as $i) {
+            $this->card('MSI', "GeForce RTX™ 5070 TRIO $i");
+        }
+        $this->get('/graphics-cards/geforce-rtx-5070')->assertOk()->assertSee('What power supply');
+        $this->get('/graphics-cards/geforce-rtx-5070?page=2')->assertOk()->assertDontSee('What power supply')
+            ->assertSee('<title>GeForce RTX 5070 graphics cards, page 2: ', false);
     }
 
     public function test_a_maker_of_both_cards_and_chips(): void

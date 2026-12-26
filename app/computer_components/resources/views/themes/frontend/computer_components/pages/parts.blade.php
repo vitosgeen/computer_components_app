@@ -18,13 +18,13 @@
     };
 @endphp
 
-@section('title', "$heading$number: $tells | BuildYourPC")
+@section('title', $facts ? "$section->name: " . ($facts->connectors()->isEmpty() ? 'power supply and card length' : 'power supply, card length and connectors') . ' | BuildYourPC' : "$heading$number: $tells | BuildYourPC")
 
 @push('head')
     @if (config('shops.ebay.client_id'))
         <script src="{{ theme_asset('js/prices.js') }}" defer></script>
     @endif
-    <meta name="description" content="{{ $about }}">
+    <meta name="description" content="{{ $facts?->summary() ?? $about }}">
     @if ($indexed)
         <link rel="canonical" href="{{ PartSections::url($step, $section, $number ? ['page' => $parts->currentPage()] : []) }}">
         @if ($section)
@@ -50,6 +50,11 @@
                 <a href="{{ PartSections::url($twin[0], $twin[1]) }}">{{ $twin[1]->name }} {{ $twin[0] === 'cpu' ? 'processors' : 'motherboards' }}</a>
             @endif
         </p>
+
+        @if ($facts)
+            @include(theme_path('frontend', 'partials.chip'), ['sections' => $supplies])
+            <h2>All {{ $heading }}</h2>
+        @endif
 
         @include(theme_path('frontend', 'partials.builder.filters'))
         @include(theme_path('frontend', 'partials.builder.parts'))
