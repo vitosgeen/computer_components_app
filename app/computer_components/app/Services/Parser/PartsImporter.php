@@ -101,8 +101,14 @@ class PartsImporter
     {
         [$model, $columns] = self::UNLINKED[$table];
 
-        return $this->importParts($table, $model, 'link',
-            fn (array $row) => ['manufacturer_id' => $this->manufacturerId($row['manufacturer'])] + Arr::only($row, $columns));
+        return $this->importParts($table, $model, 'link', function (array $row) use ($table, $columns) {
+            if ($table === 'graphics-cards' && ChipName::contradicts($row['name'], $row['gpu'])) {
+                // the page shows the specifications of another card; without them the card is not offered
+                $row = array_fill_keys(ChipName::SPECS, null) + $row;
+            }
+
+            return ['manufacturer_id' => $this->manufacturerId($row['manufacturer'])] + Arr::only($row, $columns);
+        });
     }
 
     private function manufacturerId(string $name): int

@@ -10,6 +10,7 @@ use App\Models\Motherboard;
 use App\Models\PcCase;
 use App\Models\PowerSupply;
 use App\Models\StorageDevice;
+use App\Services\Parser\ChipName;
 use App\Services\Parser\ParserApi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -142,6 +143,29 @@ class ImportPartsTest extends TestCase
         $this->assertSame(2, GraphicsCard::count());
         $this->artisan('app:import-parts')->assertFailed();
         $this->assertSame(0, Motherboard::count());
+    }
+
+    public function test_a_card_with_the_specifications_of_another_card_gets_none(): void
+    {
+        $this->tables['graphics-cards'] = [
+            ['name' => 'ROG Strix GeForce RTX™ 4080 16GB', 'gpu' => 'Radeon RX 6800'] + $this->card('ASUS', 'Wrong'),
+            ['name' => 'ROG Strix GeForce RTX™ 4080 OC', 'gpu' => 'GeForce RTX 4080'] + $this->card('ASUS', 'Right'),
+        ];
+        $this->artisan('app:import-parts')->assertSuccessful();
+        $wrong = GraphicsCard::firstWhere('name', 'ROG Strix GeForce RTX™ 4080 16GB');
+        $this->assertSame([null, null, null], [$wrong->gpu, $wrong->length_mm, $wrong->psu_w]);
+        $this->assertSame(['GeForce RTX 4080'], GraphicsCard::pickable()->pluck('gpu')->all());
+    }
+
+    public function test_the_chip_in_the_name_of_a_card(): void
+    {
+        foreach ([['ROG-STRIX-RX6600XT-O8G-GAMING', 'GeForce RTX 4080'], ['GeForce RTX 2060 SUPER™ VENTUS V1', 'GeForce RTX 2070 SUPER'], ['GeForce RTX 4070 Ti GAMING', 'GeForce RTX 4070']] as [$name, $gpu]) {
+            $this->assertTrue(ChipName::contradicts($name, $gpu), $name);
+        }
+        foreach ([['DUAL-GTX1660S-6G-EVO', 'GeForce GTX 1660 SUPER'], ['AORUS GeForce RTX™ 3080 XTREME WATERFORCE', 'GeForce RTX 3080'], ['PROART-RTX4070TIS-O16G', 'GeForce RTX 4070 Ti SUPER'],
+            ['GV-N710D3-2GL', 'GeForce GT 710'], ['RX', null], [null, 'Radeon RX 6800']] as [$name, $gpu]) {
+            $this->assertFalse(ChipName::contradicts($name, $gpu), (string) $name);
+        }
     }
 
     public function test_unlinked_parts_on_several_pages_are_all_kept(): void
