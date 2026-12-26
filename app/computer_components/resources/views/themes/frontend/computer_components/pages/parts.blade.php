@@ -49,6 +49,9 @@
             @if ($twin)
                 <a href="{{ PartSections::url($twin[0], $twin[1]) }}">{{ $twin[1]->name }} {{ $twin[0] === 'cpu' ? 'processors' : 'motherboards' }}</a>
             @endif
+            @if ($step === 'gpu' && (! $section || $facts))
+                <a href="{{ route('guides.gpu') }}">Compare power supply and length by chip</a>
+            @endif
         </p>
 
         @if ($facts)

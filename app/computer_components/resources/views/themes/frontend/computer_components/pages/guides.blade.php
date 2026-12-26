@@ -31,6 +31,9 @@
         @endforeach
     </div>
 
+    <h2>Graphics card, power supply and case</h2>
+    <p>The <a href="{{ route('guides.gpu') }}">GPU power supply and length chart</a> shows what the cards with each chip need.</p>
+
     <a class="btn btn-primary" href="{{ route('builder') }}">Start a build</a>
 </main>
 @endsection

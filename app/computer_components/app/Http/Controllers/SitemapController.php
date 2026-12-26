@@ -22,7 +22,7 @@ class SitemapController extends Controller
 
     public function sitemap(PartsCatalog $catalog, PartSections $sections): Response
     {
-        $urls = [route('home'), route('builder'), route('guides'), route('support'), route('builds.index')];
+        $urls = [route('home'), route('builder'), route('guides'), route('guides.gpu'), route('support'), route('builds.index')];
         foreach (SavedBuild::orderBy('id')->get(['id', 'title']) as $saved) {
             $urls[] = $saved->url();
         }

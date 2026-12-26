@@ -98,6 +98,40 @@ class GraphicsCardPagesTest extends TestCase
             ->assertSee('<title>GeForce RTX 5070 graphics cards, page 2: ', false);
     }
 
+    public function test_the_chart_of_chips(): void
+    {
+        $this->card('MSI', 'GeForce RTX™ 5070 BIG', ['length_mm' => 338.5, 'psu_w' => 750, 'power_connectors' => 'none']);
+        GraphicsCard::firstWhere('name', 'like', '%BIG')->update(['brand' => 'AMD']); // a mistake of its page
+        $this->card('MSI', 'GeForce RTX™ 5070 SILENT', ['power_connectors' => null]);
+        $this->card('ASROCK', 'GeForce RTX™ 5070 HIDDEN', ['length_mm' => 100, 'psu_w' => 100]);
+        foreach (['Radeon RX 580', 'Radeon RX VEGA 64', 'Radeon RX 5700', 'Radeon RX 9070 XT'] as $chip) {
+            foreach ([1, 2, 3] as $i) {
+                $this->card('MSI', "$chip $i", ['brand' => 'AMD', 'gpu' => $chip, 'length_mm' => 300, 'psu_w' => 800, 'power_connectors' => null]);
+            }
+        }
+        foreach ([1, 2, 3] as $i) {
+            $this->card('MSI', "Bare $i", ['gpu' => 'GeForce GT 1010', 'psu_w' => 300]); // the length is not stated
+        }
+        $page = $this->get('/guides/gpu-power-supply-and-length')->assertOk()->assertDontSee('noindex')
+            ->assertSee('<link rel="canonical" href="'.url('/guides/gpu-power-supply-and-length').'">', false)
+            ->assertSee('for 5 graphics chips from AMD and NVIDIA, across 17 cards, as their makers state.')
+            ->assertSeeInOrder(['Radeon RX 9070 XT', 'Radeon RX 5700', 'Radeon RX VEGA 64', 'Radeon RX 580', '800 W', '300 mm', 'Not stated'])
+            ->assertSee('href="'.url('/graphics-cards/geforce-rtx-5070').'"', false)
+            ->assertDontSee('GT 1010')->assertDontSee('href="'.url('/graphics-cards/radeon-rx-9070').'"', false); // one card, no page
+        $this->assertStringContainsString('GeForce RTX 5070 650 to 750 W 301 to 338.5 mm 1 × 16-pin or no cable, not stated for 1 5 ',
+            preg_replace('/\s+/', ' ', strip_tags($page->getContent())));
+        foreach (['/guides', '/graphics-cards', '/graphics-cards/geforce-rtx-5070', '/sitemap.xml'] as $address) {
+            $this->get($address)->assertOk()->assertSee(url('/guides/gpu-power-supply-and-length'));
+        }
+        $this->get('/graphics-cards/nvidia')->assertOk()->assertDontSee('gpu-power-supply-and-length');
+    }
+
+    public function test_the_chart_without_cards(): void
+    {
+        GraphicsCard::query()->delete();
+        $this->get('/guides/gpu-power-supply-and-length')->assertOk()->assertDontSee('<table', false);
+    }
+
     public function test_a_maker_of_both_cards_and_chips(): void
     {
         foreach ([1, 2, 3] as $i) {

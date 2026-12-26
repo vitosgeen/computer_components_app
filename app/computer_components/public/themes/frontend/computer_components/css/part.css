@@ -22,6 +22,9 @@
 .answers ul { padding-left: 1.2rem; }
 .answers a { overflow-wrap: anywhere; }
 .answers .answer { font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
+.chart { max-width: 64rem; }
+.chart :is(th, td):nth-child(-n+3) { white-space: nowrap; }
+@media (min-width: 44.01rem) and (max-width: 52rem) { .chart :is(th, td):last-child { display: none; } }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 .chips a { display: block; padding: .3rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); color: var(--ink); font-size: .9375rem; text-decoration: none; }
 .chips a:hover { border-color: var(--accent); }

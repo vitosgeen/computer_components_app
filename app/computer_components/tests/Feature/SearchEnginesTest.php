@@ -32,7 +32,7 @@ class SearchEnginesTest extends TestCase
 
     public static function pages(): array
     {
-        return [['/'], ['/builder'], ['/guides'], ['/support'], ['/builds']];
+        return [['/'], ['/builder'], ['/guides'], ['/guides/gpu-power-supply-and-length'], ['/support'], ['/builds']];
     }
 
     public function test_the_home_page_tells_the_name_of_the_site(): void
@@ -52,6 +52,7 @@ class SearchEnginesTest extends TestCase
             array_map(fn (array $step) => [$step['position'], $step['name'], $step['item']], $path['itemListElement']));
         $this->assertSame(['Graphics cards', 'Radeon RX 9070'], array_column($this->data('/graphics-cards/radeon-rx-9070')[0]['itemListElement'], 'name'));
         $this->assertSame([], $this->data('/graphics-cards'));
+        $this->assertSame([url('/guides'), url('/guides/gpu-power-supply-and-length')], array_column($this->data('/guides/gpu-power-supply-and-length')[0]['itemListElement'], 'item'));
     }
 
     public function test_saved_builds(): void

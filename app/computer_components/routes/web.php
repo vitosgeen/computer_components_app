@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Route;
 // routes without authentication and without inertia
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/guides', [PageController::class, 'guides'])->name('guides');
+Route::get('/guides/gpu-power-supply-and-length', [PageController::class, 'gpuChart'])->name('guides.gpu');
 Route::get('/support', [PageController::class, 'support'])->name('support');
 Route::get('/builder', [BuilderController::class, 'show'])->name('builder');
 Route::get('/builds', [SavedBuildController::class, 'index'])->name('builds.index');

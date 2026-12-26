@@ -15,7 +15,27 @@ class ChipFacts
     /** Null if no card states both the power supply and the length. */
     public static function of(string $chip): ?self
     {
-        $facts = new self($chip, GraphicsCard::pickable()->with('manufacturer')->where('gpu', $chip)->orderBy('name')->get());
+        return self::from($chip, GraphicsCard::pickable()->with('manufacturer')->where('gpu', $chip)->orderBy('name')->get());
+    }
+
+    /** @return Collection<string, Collection<int, array{object, self}>> maker of the chips => the sections of chips with their facts, the newest first */
+    public static function chart(PartSections $sections): Collection
+    {
+        $cards = GraphicsCard::pickable()->orderBy('name')->get(['id', 'gpu', 'brand', 'psu_w', 'length_mm', 'power_connectors'])
+            ->groupBy(fn (GraphicsCard $card) => mb_strtolower($card->gpu));
+
+        return $sections->of('gpu')->where('filter', 'chip')
+            // RX VEGA came between the RX 500 and the RX 5000
+            ->sortByDesc(fn (object $section) => str_ireplace('VEGA ', '6', $section->name), SORT_NATURAL)
+            ->map(fn (object $section) => [$section, self::from($section->name, $cards[mb_strtolower($section->value)] ?? collect())])
+            ->filter(fn (array $row) => $row[1] !== null)->values()
+            ->groupBy(fn (array $row) => $row[1]->cards->countBy('brand')->sortDesc()->keys()->first() ?: 'Other')
+            ->sortByDesc(fn (Collection $rows) => $rows->count());
+    }
+
+    private static function from(string $chip, Collection $cards): ?self
+    {
+        $facts = new self($chip, $cards);
 
         return $facts->watts()->isEmpty() || $facts->byLength()->isEmpty() ? null : $facts;
     }
@@ -36,6 +56,19 @@ class ChipFacts
     {
         return $this->cards->whereNotNull('power_connectors')->countBy('power_connectors')->sortDesc()
             ->mapWithKeys(fn (int $cards, string $connectors) => [str_replace(' x ', ' × ', $connectors) => $cards]);
+    }
+
+    /** All connectors in a few words, for the chart. */
+    public function connectorNames(): string
+    {
+        $silent = $this->count() - $this->connectors()->sum();
+        $names = $this->connectors()->keys()->map(fn (string $name) => $name === 'none' ? 'no cable' : $name)->join(', ', ' or ');
+
+        return ucfirst(implode(', ', array_filter([$names, match (true) {
+            $silent === 0 => null,
+            $names === '' => 'not stated',
+            default => "not stated for $silent",
+        }])));
     }
 
     public function shortest(): GraphicsCard
