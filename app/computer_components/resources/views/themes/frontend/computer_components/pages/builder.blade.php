@@ -11,18 +11,23 @@
     $limits = collect(Fit::limiting($build, $step))->map(fn (string $slot) => $build->title($slot))->filter()->join(', ', ' and ');
     $plural = ['cooler' => 'coolers', 'gpu' => 'graphics cards', 'psu' => 'power supplies', 'case' => 'cases'][$step] ?? '';
     $sort ??= '';
+    // links from other sites may add marks of their own, such as utm_source or fbclid
+    $isStart = preg_grep('/^(utm_\w+|\w*clid)$/', array_keys(request()->query()), PREG_GREP_INVERT) === [];
     // what the links that change the table keep
     $kept = ['step' => $step, 'all' => $showAll ? 1 : null, 'sort' => $sort ?: null];
 @endphp
 
-@section('title', $headings[$step] . ' | BuildYourPC')
+@section('title', ($isStart ? 'PC builder: choose parts that go together' : $headings[$step]) . ' | BuildYourPC')
 
 @push('head')
     @if (config('shops.ebay.client_id'))
         <script src="{{ theme_asset('js/prices.js') }}" defer></script>
     @endif
-    @if (request()->query())
+    @if (! $isStart)
         <meta name="robots" content="noindex, follow">
+    @else
+        <meta name="description" content="Start a PC build with a processor, motherboard, memory or drive that you have. At each step you see the parts that go together with those you chose.">
+        <link rel="canonical" href="{{ route('builder') }}">
     @endif
     <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">

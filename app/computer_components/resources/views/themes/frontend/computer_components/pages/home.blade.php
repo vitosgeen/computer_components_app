@@ -1,8 +1,12 @@
 @extends(theme_path('frontend', 'layouts.base'))
 
-@section('title', 'BuildYourPC: choose parts that go together')
+@section('title', 'PC builder with a compatibility check | BuildYourPC')
 
 @push('head')
+    <meta name="description" content="Choose a processor, motherboard, memory, drive, graphics card and case, and see at once whether they go together. The builder follows the manufacturers' own lists and sizes.">
+    <link rel="canonical" href="{{ route('home') }}">
+    {{-- the name that search engines show beside the address --}}
+    @include(theme_path('frontend', 'partials.structured'), ['data' => ['@type' => 'WebSite', 'name' => 'BuildYourPC', 'url' => route('home')]])
     <link rel="stylesheet" href="{{ theme_asset('css/home.css') }}">
 @endpush
 

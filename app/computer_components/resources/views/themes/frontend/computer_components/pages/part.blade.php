@@ -28,6 +28,8 @@
 @push('head')
     <meta name="description" content="{{ implode(': ', array_filter([$name, collect($specs)->take(4)->map(fn ($value, $label) => mb_strtolower($label) . " $value")->join(', ')])) }}. {{ $summary }}">
     <link rel="canonical" href="{{ PartPage::url($part) }}">
+    @include(theme_path('frontend', 'partials.breadcrumbs'), ['path' => [[$plural[$slot], PartSections::url($slot)],
+        ...$section ? [[$section->name, PartSections::url($slot, $section)]] : [], [$name, PartPage::url($part)]]])
     <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/part.css') }}">

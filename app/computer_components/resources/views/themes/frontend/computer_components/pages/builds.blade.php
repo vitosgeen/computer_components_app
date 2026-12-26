@@ -4,6 +4,7 @@
 
 @push('head')
     <meta name="description" content="PC builds that visitors put together: processor, motherboard, memory, drive, graphics card, power supply and case that go together.">
+    <link rel="canonical" href="{{ route('builds.index', $builds->currentPage() > 1 ? ['page' => $builds->currentPage()] : []) }}">
     <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/part.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/builds.css') }}">

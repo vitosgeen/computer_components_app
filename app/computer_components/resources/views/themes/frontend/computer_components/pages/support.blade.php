@@ -2,6 +2,11 @@
 
 @section('title', 'Support | BuildYourPC')
 
+@push('head')
+    <meta name="description" content="Answers about the PC builder: how to save or share a build, and what to do when a part is not on the list or its compatibility is not confirmed.">
+    <link rel="canonical" href="{{ route('support') }}">
+@endpush
+
 @section('content')
 <main class="wrap article">
     <h1>Support</h1>

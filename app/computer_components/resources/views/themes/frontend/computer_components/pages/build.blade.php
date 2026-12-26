@@ -5,6 +5,7 @@
 @push('head')
     <meta name="description" content="PC build: {{ implode(', ', array_column($saved->parts, 'name')) }}.">
     <link rel="canonical" href="{{ $saved->url() }}">
+    @include(theme_path('frontend', 'partials.breadcrumbs'), ['path' => [['Builds', route('builds.index')], [$saved->title, $saved->url()]]])
     <link rel="stylesheet" href="{{ theme_asset('css/tile.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/builder.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/part.css') }}">

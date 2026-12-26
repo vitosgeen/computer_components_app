@@ -5,6 +5,8 @@
 
     $number = $parts->currentPage() > 1 ? ', page ' . $parts->currentPage() : '';
     $kept = ['sort' => $sort ?: null];
+    $tells = ['board' => 'supported processors, memory and drives', 'cooler' => 'sockets, size and noise', 'gpu' => 'size, power connectors and power supply',
+        'psu' => 'connectors, length and efficiency', 'case' => 'what fits'][$step] ?? 'compatible motherboards';
     // the lists to go on to
     $more = match (true) {
         $section === null => ['socket' => 'By socket', 'chipset' => 'By chipset', 'maker' => 'By manufacturer', 'type' => 'By type',
@@ -16,7 +18,7 @@
     };
 @endphp
 
-@section('title', "$heading$number | BuildYourPC")
+@section('title', "$heading$number: $tells | BuildYourPC")
 
 @push('head')
     @if (config('shops.ebay.client_id'))
@@ -25,6 +27,9 @@
     <meta name="description" content="{{ $about }}">
     @if ($indexed)
         <link rel="canonical" href="{{ PartSections::url($step, $section, $number ? ['page' => $parts->currentPage()] : []) }}">
+        @if ($section)
+            @include(theme_path('frontend', 'partials.breadcrumbs'), ['path' => [[$kind, PartSections::url($step)], [$section->name, PartSections::url($step, $section)]]])
+        @endif
     @else
         <meta name="robots" content="noindex, follow">
     @endif

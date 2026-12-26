@@ -2,6 +2,11 @@
 
 @section('title', 'How to pick parts | BuildYourPC')
 
+@push('head')
+    <meta name="description" content="How to choose a processor, motherboard, memory and drive that go together, step by step, and what the marks of the builder mean.">
+    <link rel="canonical" href="{{ route('guides') }}">
+@endpush
+
 @section('content')
 <main class="wrap article">
     <h1>How to pick parts that go together</h1>

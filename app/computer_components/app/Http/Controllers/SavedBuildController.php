@@ -25,6 +25,8 @@ class SavedBuildController extends Controller
     {
         $builds = SavedBuild::latest('id')->paginate(self::PER_PAGE);
 
+        abort_if($builds->currentPage() > $builds->lastPage(), 404);
+
         return view(theme_path('frontend', 'pages.builds'), ['builds' => $builds, 'photos' => $this->photos($builds->getCollection())]);
     }
 

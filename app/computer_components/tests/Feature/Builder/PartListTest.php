@@ -56,7 +56,7 @@ class PartListTest extends TestCase
 
     public function test_sections(): void
     {
-        $this->get('/motherboards/am5')->assertOk()->assertSee('<h1>AM5 motherboards</h1>', false)->assertSee('AM5 motherboards | BuildYourPC')
+        $this->get('/motherboards/am5')->assertOk()->assertSee('<h1>AM5 motherboards</h1>', false)->assertSee('<title>AM5 motherboards: supported processors, memory and drives | BuildYourPC</title>', false)
             ->assertSee('32 motherboards with the AM5 socket and DDR5 memory')->assertDontSee('Intel board')
             ->assertSee('Chipsets for AM5')->assertSee('/motherboards/b650"', false)
             ->assertSee('/motherboards/am5?sort=name"', false);
