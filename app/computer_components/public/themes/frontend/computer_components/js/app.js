@@ -124,3 +124,22 @@
         open(location.href, { back: true });
     });
 })();
+
+/* The Share buttons: the menu of the phone where there is one, else the address is copied. */
+document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-share]');
+    if (!button) return;
+    const { share: url, title } = button.dataset;
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        navigator.share({ title, url }).catch(() => {}); // the visitor closed the menu
+        return;
+    }
+    try {
+        await navigator.clipboard.writeText(url);
+        button.setAttribute('aria-live', 'polite');
+        button.textContent = 'Link copied';
+        setTimeout(() => (button.textContent = 'Share'), 2500);
+    } catch {
+        prompt('Copy the link', url);
+    }
+});

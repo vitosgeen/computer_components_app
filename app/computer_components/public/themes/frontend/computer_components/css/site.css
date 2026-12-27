@@ -85,3 +85,8 @@ button.nav-link { background: none; }
     @view-transition { navigation: auto; }
     ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
 }
+
+.part-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin: 0; }
+
+/* works only with scripts, which set the theme */
+:root:not([data-bs-theme]) [data-share] { display: none; }

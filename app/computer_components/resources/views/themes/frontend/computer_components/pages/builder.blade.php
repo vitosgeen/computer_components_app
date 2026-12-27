@@ -19,6 +19,12 @@
 
 @section('title', ($isStart ? 'PC builder: choose parts that go together' : $headings[$step]) . ' | BuildYourPC')
 
+{{-- the link holds the build, so people send it to each other --}}
+@if ($build->ids())
+    @section('social-title', 'PC build: ' . collect($build->ids())->only(['cpu', 'gpu'])->whenEmpty(fn () => collect($build->ids())->take(2))->keys()->map($build->title(...))->join(' and '))
+    @section('social-text', collect($build->ids())->keys()->map($build->title(...))->join(', ') . '.')
+@endif
+
 @push('head')
     @if (config('shops.ebay.client_id'))
         <script src="{{ theme_asset('js/prices.js') }}" defer></script>
@@ -43,7 +49,12 @@
         @if ($step === 'summary')
             <p class="lead-text">The address of this page holds the whole build. Copy it to share the build{{ $build->canBeSaved() ? ', or save it to publish it in Builds' : '' }}.</p>
             @include(theme_path('frontend', 'partials.builder.summary'), ['parts' => null])
-            <a class="btn btn-outline-primary" href="{{ route('builder') }}">Start a new build</a>
+            <div class="part-actions">
+                @if ($build->ids())
+                    @include(theme_path('frontend', 'partials.share'), ['url' => route('builder', $build->ids()), 'title' => 'PC build'])
+                @endif
+                <a class="btn btn-outline-primary" href="{{ route('builder') }}">Start a new build</a>
+            </div>
         @else
             <p class="lead-text">
                 @if ($step === 'cpu')

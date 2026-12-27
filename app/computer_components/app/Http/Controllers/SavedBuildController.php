@@ -8,9 +8,12 @@ use App\Models\PcCase;
 use App\Models\SavedBuild;
 use App\Services\Builder\Build;
 use App\Services\Builder\PartsCatalog;
+use App\Services\SocialCard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 /**
@@ -102,6 +105,19 @@ class SavedBuildController extends Controller
         $request->session()->put(self::CHANGING, $saved->id);
 
         return redirect()->route('builder', Build::fromIds($saved->ids())->ids() + ['step' => 'summary']);
+    }
+
+    /** The picture that social networks show with the link. */
+    public function card(SocialCard $card, string $build): Response
+    {
+        $saved = SavedBuild::public()->findOrFail((int) $build);
+
+        $picture = Cache::store('file')->remember("build-card-$saved->id-{$saved->updated_at->timestamp}", now()->addDay(),
+            fn () => $card->png($saved->title, array_map(fn (array $part) => $part['name'], $saved->parts)));
+
+        // the address changes with the build
+        return response($picture)
+            ->header('Content-Type', 'image/png')->header('Cache-Control', 'public, max-age=86400');
     }
 
     public function show(Request $request, string $build): View|RedirectResponse

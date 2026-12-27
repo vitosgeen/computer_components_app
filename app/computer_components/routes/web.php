@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/guides', [PageController::class, 'guides'])->name('guides');
 Route::get('/guides/gpu-power-supply-and-length', [PageController::class, 'gpuChart'])->name('guides.gpu');
+Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::get('/support', [PageController::class, 'support'])->name('support');
 Route::get('/privacy', [PageController::class, 'privacy'])->name('privacy');
 Route::get('/builder', [BuilderController::class, 'show'])->name('builder');
@@ -34,12 +35,14 @@ Route::middleware('auth')->group(function () {
     Route::delete('/builds/{build}', [SavedBuildController::class, 'destroy'])->where('build', '[0-9]{1,9}')->name('builds.destroy');
     Route::delete('/account', [AccountController::class, 'destroy'])->name('account.destroy');
 });
+Route::get('/builds/{build}/card.png', [SavedBuildController::class, 'card'])->where('build', '[0-9]{1,9}')->middleware('throttle:60,1,card')->name('builds.card');
 Route::get('/builds/{build}', [SavedBuildController::class, 'show'])->where('build', '[0-9]{1,9}(-.*)?')->name('builds.show');
 Route::get('/{kind}/{part}', [PartController::class, 'show'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}(-.*)?')->name('part');
 Route::get('/{kind}/{part}/offers', [OfferController::class, 'ebay'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}')->middleware('throttle:60,1')->name('part.offers');
 Route::get('/{kind}/{part}/price', [OfferController::class, 'price'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}')->middleware('throttle:120,1,price')->name('part.price');
 Route::get('/{kind}/{section?}', [PartController::class, 'index'])->whereIn('kind', array_keys(PartPage::KINDS))->where('section', PartSections::SLUG)->name('parts');
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/llms.txt', [PageController::class, 'llms']);
 Route::get('/robots.txt', [SitemapController::class, 'robots']);
 // routes with inertia
 

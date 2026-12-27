@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="{{ theme_asset('css/theme.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/site.css') }}">
     @stack('head')
+    @include(theme_path('frontend', 'partials.social'), ['head' => $__env->yieldPushContent('head')])
 </head>
 
 <body>

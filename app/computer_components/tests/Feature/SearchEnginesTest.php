@@ -32,12 +32,14 @@ class SearchEnginesTest extends TestCase
 
     public static function pages(): array
     {
-        return [['/'], ['/builder'], ['/guides'], ['/guides/gpu-power-supply-and-length'], ['/support'], ['/builds']];
+        return [['/'], ['/builder'], ['/guides'], ['/guides/gpu-power-supply-and-length'], ['/support'], ['/about'], ['/builds']];
     }
 
     public function test_the_home_page_tells_the_name_of_the_site(): void
     {
-        $this->assertSame([['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => 'BuildYourPC', 'url' => url('/')]], $this->data('/'));
+        [$site, $owner] = $this->data('/');
+        $this->assertSame(['WebSite', 'BuildYourPC', url('/')], [$site['@type'], $site['name'], $site['url']]);
+        $this->assertSame(['Organization', $site['publisher']['@id']], [$owner['@type'], $owner['@id']]);
     }
 
     public function test_the_path_to_a_part(): void

@@ -6,7 +6,10 @@
     <meta name="description" content="Choose a processor, motherboard, memory, drive, graphics card and case, and see at once whether they go together. The builder follows the manufacturers' own lists and sizes.">
     <link rel="canonical" href="{{ route('home') }}">
     {{-- the name that search engines show beside the address --}}
-    @include(theme_path('frontend', 'partials.structured'), ['data' => ['@type' => 'WebSite', 'name' => 'BuildYourPC', 'url' => route('home')]])
+    @include(theme_path('frontend', 'partials.structured'), ['data' => ['@type' => 'WebSite', 'name' => 'BuildYourPC', 'url' => route('home'),
+        'publisher' => ['@id' => route('home') . '#organization']]])
+    @include(theme_path('frontend', 'partials.structured'), ['data' => ['@type' => 'Organization', '@id' => route('home') . '#organization', 'name' => 'BuildYourPC',
+        'url' => route('home'), 'logo' => theme_asset('images/logo.png')]])
     <link rel="stylesheet" href="{{ theme_asset('css/home.css') }}">
 @endpush
 

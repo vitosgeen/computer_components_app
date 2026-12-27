@@ -2,6 +2,10 @@
 
 @section('title', "$saved->title | BuildYourPC")
 
+@unless ($saved->is_private)
+    @section('social-image', route('builds.card', ['build' => $saved->id, 'v' => $saved->updated_at->timestamp]))
+@endunless
+
 @push('head')
     @if (config('shops.ebay.client_id'))
         <script src="{{ theme_asset('js/prices.js') }}" defer></script>
@@ -36,6 +40,9 @@
     @include(theme_path('frontend', 'partials.builder.summary'), ['parts' => $saved->parts])
     <div class="part-actions">
         <a class="btn btn-primary" href="{{ route('builder', $build->ids() + ['step' => 'summary']) }}">Open in the builder</a>
+        @unless ($saved->is_private)
+            @include(theme_path('frontend', 'partials.share'), ['url' => $saved->url(), 'title' => $saved->title])
+        @endunless
         @if ($isOwn)
             <a class="btn btn-outline-primary" href="{{ route('builds.edit', $saved->id) }}">Edit text</a>
             <a class="btn btn-outline-primary" href="{{ route('builds.parts', $saved->id) }}">Change parts</a>
