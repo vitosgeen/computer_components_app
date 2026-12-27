@@ -1,8 +1,11 @@
 #!/bin/sh
-# Sends the encrypted copies that backup.sh makes to Google Drive. Asks every hour, so what failed is sent later.
-# Does nothing until drive-setup.sh has been run.
+# Sends the encrypted copies that backup.sh makes to Google Drive: a new one within seconds, what failed an hour later.
+# Does nothing until drive-setup.sh has been run. Tells the page /admin/backups how it went through the folder /asks.
 to=drive:${DRIVE_FOLDER:-site-backups}
 keep=30d
+newest() {
+    ls -t /copies/*.tar.gz.enc 2> /dev/null | head -1
+}
 send() {
     rclone copy /copies "$to" --include '*.tar.gz.enc' || return 1
     # old ones go only while new ones come, so that a broken backup does not empty the folder
@@ -12,18 +15,26 @@ send() {
     rclone delete "$to" --include '*.tar.gz.enc' --min-age "$keep" --drive-use-trash=false
 }
 round() {
-    [ -s /config/rclone/rclone.conf ] && [ -n "$(ls /copies/*.tar.gz.enc 2> /dev/null)" ] || return 0
-    newest=$(ls -t /copies/*.tar.gz.enc | head -1)
+    [ -s /config/rclone/rclone.conf ] || { rm -f /asks/connected; return; }
+    touch /asks/connected
+    tried=$(newest)
+    [ -n "$tried" ] || return
     if send; then
-        basename "$newest" > /config/rclone/last-sent
-        touch -r "$newest" /config/rclone/last-sent # deploy.sh looks how old it is
+        basename "$tried" > /asks/sent.part
+        touch -r "$tried" /asks/sent.part # deploy.sh looks how old it is
+        mv /asks/sent.part /asks/sent
+        rm -f /asks/not-sent
     else
+        echo "The copy could not be sent to Google Drive." > /asks/not-sent
         echo "Sending the copy to Google Drive FAILED"
-        return 1
     fi
 }
-[ "${1:-}" = once ] && { round; exit; }
 while true; do
     round
-    sleep 3600
+    for _ in $(seq 360); do
+        sleep 10
+        if [ -s /config/rclone/rclone.conf ]; then
+            [ -e /asks/connected ] && [ "$(newest)" = "$tried" ] || round
+        fi
+    done
 done

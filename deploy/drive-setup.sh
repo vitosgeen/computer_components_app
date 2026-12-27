@@ -35,6 +35,12 @@ echo
 read -rp "Save it in your password manager, then press Enter. "
 clear
 echo "Making the first copy and sending it, about a minute"
-docker compose run --rm -T backup pack < /dev/null
-docker compose run --rm -T drive /drive.sh once < /dev/null
-echo "Sent: $(cat drive/last-sent)"
+# the running services do it, as after the button in the admin panel
+docker compose exec -T backup sh -c 'rm -f /asks/not-made /asks/not-sent /asks/sent; touch /asks/request/asked' < /dev/null
+for _ in $(seq 60); do
+    sleep 5
+    for f in asks/not-made asks/not-sent; do [ ! -e $f ] || { cat $f; break 2; }; done
+    [ ! -e asks/request/asked ] && [ -e asks/sent ] && [ "$(cat asks/sent)" = "$(cat asks/packed)" ] && { echo "Sent: $(cat asks/sent)"; exit 0; }
+done
+echo "The copy has not been sent. See: docker compose logs --tail 30 backup drive"
+exit 1

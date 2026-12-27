@@ -11,6 +11,9 @@ x-site: &site
     db: { condition: service_healthy }
   volumes:
     - ./thumbs:/var/www/html/public/thumbs:ro
+    # the site reads here how the copies go, and may write only into "request", from where nothing is read but that a file is there
+    - ./asks:/var/www/html/storage/app/asks:ro
+    - ./asks/request:/var/www/html/storage/app/asks/request
   logging: &logging
     options: { max-size: 10m, max-file: "5" }
 
@@ -73,10 +76,11 @@ services:
       - ./backups:/backups
       - ./backup.sh:/backup.sh:ro
       - .:/site:ro
+      - ./asks:/asks
     entrypoint: ["bash", "/backup.sh"]
     logging: *logging
 
-  drive: # sends an encrypted copy to Google Drive every day, after drive-setup.sh
+  drive: # sends the encrypted copies to Google Drive, after drive-setup.sh
     image: rclone/rclone:1
     mem_limit: 256m
     restart: unless-stopped
@@ -84,6 +88,7 @@ services:
       - ./drive:/config/rclone
       - ./backups/drive:/copies:ro
       - ./drive.sh:/drive.sh:ro
+      - ./asks:/asks
     entrypoint: ["sh"]
     command: ["/drive.sh"]
     logging: *logging

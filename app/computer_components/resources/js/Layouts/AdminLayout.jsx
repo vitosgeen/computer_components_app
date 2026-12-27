@@ -22,6 +22,11 @@ export default function AdminLayout({ header, children }) {
                 </Link>
               </li>
               <li>
+                <Link href="/admin/backups" className="text-blue-600 hover:underline">
+                  Backups
+                </Link>
+              </li>
+              <li>
                 <a href="/" className="text-blue-600 hover:underline">
                   Back to the site
                 </a>

@@ -54,6 +54,9 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // where the site asks for a copy in Google Drive, see BackupController
+    'asks_folder' => storage_path('app/asks'),
+
     // shown in the privacy policy
     'contact_email' => env('CONTACT_EMAIL'),
 

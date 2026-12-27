@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BuilderController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
@@ -54,6 +55,8 @@ Route::middleware(['auth', 'can:password-account'])->group(function () {
 
 Route::middleware(['auth', 'can:admin'])->prefix('admin')->group(function () {
     Route::get('/manufacturers', [ManufacturerController::class, 'index'])->name('manufacturers.index');
+    Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
+    Route::post('/backups', [BackupController::class, 'store'])->middleware('throttle:10,60,backups')->name('backups.store');
 });
 
 require __DIR__.'/auth.php';
