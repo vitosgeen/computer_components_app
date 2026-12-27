@@ -41,6 +41,8 @@
 
     docker compose exec site php artisan app:make-admin me@example.com
 
+Якщо з цією поштою вже входили через Google, акаунт стане адмінським без пароля, і вхід лишиться через Google. Інакше команда запитає пароль для `/login`.
+
 ## Вхід через Google
 
 1. На https://console.cloud.google.com/auth/clients створи клієнт типу Web application з адресою `https://ДОМЕН/auth/google/callback`.

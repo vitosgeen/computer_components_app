@@ -78,12 +78,36 @@ class GoogleSignInTest extends TestCase
         $this->assertNull(User::sole()->google_id);
     }
 
-    public function test_an_account_that_became_an_admin_needs_its_password(): void
+    public function test_only_the_command_makes_an_admin_and_google_still_opens_the_account(): void
     {
         $this->google('7', 'ann@example.com');
         $this->get('/auth/google/callback');
+        $this->get('/builds/mine')->assertDontSee('Admin panel');
+        $this->get('/admin/manufacturers')->assertForbidden();
         $this->post('/logout');
-        $this->artisan('app:make-admin', ['email' => 'ann@example.com'])->expectsQuestion('Password, at least 12 characters', 'a-long-password')->assertSuccessful();
+        $this->artisan('app:make-admin', ['email' => 'Ann@example.com'])->expectsOutputToContain('signs in with Google')->assertSuccessful();
+        $ann = User::sole();
+        $this->assertSame([true, null], [$ann->is_admin, $ann->password]);
+
+        $this->get('/auth/google/callback')->assertRedirect('/builds/mine');
+        $this->assertAuthenticatedAs($ann);
+        $this->get('/builds/mine')->assertSee('Admin panel');
+        $this->get('/admin/manufacturers')->assertOk();
+        $spam = SavedBuild::create(['title' => 'Spam', 'parts' => ['cpu' => ['id' => 1, 'name' => 'A part that is gone']], 'fingerprint' => 'f']);
+        $this->get($spam->url())->assertSee('>Delete<', false);
+        $this->delete(route('builds.destroy', $spam->id))->assertRedirect('/builds');
+        $this->assertModelMissing($spam);
+
+        $this->post('/logout');
+        $this->google('8', 'bob@example.com');
+        $this->get('/auth/google/callback');
+        $this->assertFalse((bool) User::firstWhere('email', 'bob@example.com')->is_admin);
+        $this->get('/admin/manufacturers')->assertForbidden();
+    }
+
+    public function test_an_account_with_both_a_password_and_google_needs_the_password(): void
+    {
+        User::factory()->create(['email' => 'ann@example.com'])->forceFill(['google_id' => '7'])->save();
         foreach (['ann@example.com', 'new@example.com'] as $email) {
             $this->google('7', $email);
             $this->get('/auth/google/callback')->assertRedirect('/sign-in');

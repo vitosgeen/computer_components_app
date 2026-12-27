@@ -13,7 +13,8 @@ use Laravel\Socialite\Two\InvalidStateException;
 use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirect;
 use Throwable;
 
-/** Visitors sign in with Google. The accounts with a password, those of admins, stay apart and use the page "login". */
+/** Visitors sign in with Google. Those with a password stay apart and use the page "login". Only the command
+ * app:make-admin makes an admin of an account, of either kind. */
 class GoogleController extends Controller
 {
     /** The page with the button. "to" is where to go back: only to a build that is being saved. */
@@ -61,7 +62,7 @@ class GoogleController extends Controller
         }
         $user = User::whereNull('password')->firstWhere('google_id', $id);
         if (! $user) {
-            // an account with a password, as of an admin, is never opened this way, even if it began with Google
+            // an account with a password is never opened this way
             if (User::where('email', $email)->orWhere('google_id', $id)->exists()) {
                 return $this->failed('There is already another account with this email.');
             }

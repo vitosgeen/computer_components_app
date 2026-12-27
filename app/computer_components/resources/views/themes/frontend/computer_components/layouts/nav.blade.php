@@ -37,6 +37,9 @@
                         <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Account</button>
                         <ul class="dropdown-menu dropdown-menu-lg-end">
                             <li><a class="dropdown-item" href="{{ route('builds.mine') }}" @if (request()->routeIs('builds.mine')) aria-current="page" @endif>My builds</a></li>
+                            @can('admin')
+                                <li><a class="dropdown-item" href="{{ route('manufacturers.index') }}">Admin panel</a></li>
+                            @endcan
                             <li>
                                 <form method="post" action="{{ route('logout') }}">
                                     @csrf
