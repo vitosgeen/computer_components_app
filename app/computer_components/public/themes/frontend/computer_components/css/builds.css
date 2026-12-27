@@ -27,3 +27,13 @@
 @media (max-width: 62rem) {
     .post-new { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
 }
+
+.post-private { display: inline-block; padding: .1rem .5rem; border: 1px solid var(--line); border-radius: .35rem; color: var(--muted); font-size: .875rem; }
+.account { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.account summary { width: fit-content; color: var(--accent); }
+.account form { margin-top: .75rem; }
+.sign-in { display: grid; gap: 1rem; justify-items: start; max-width: 34rem; }
+.sign-in p { margin: 0; }
+.google-button { display: inline-flex; align-items: center; gap: .75rem; padding: .65rem 1.1rem; border: 1px solid #747775; border-radius: .5rem; background: #fff; color: #1f1f1f; font-weight: 600; text-decoration: none; }
+.google-button:hover { background: #f2f6fd; color: #1f1f1f; }
+.google-button svg { width: 1.25rem; height: 1.25rem; }

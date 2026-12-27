@@ -13,6 +13,11 @@ class PageController extends Controller
         return view(theme_path('frontend', 'pages.guides'));
     }
 
+    public function privacy(): View
+    {
+        return view(theme_path('frontend', 'pages.privacy'));
+    }
+
     public function support(): View
     {
         return view(theme_path('frontend', 'pages.support'));

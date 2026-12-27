@@ -37,7 +37,8 @@ class PasswordResetLinkController extends Controller
         // to send the link, we will examine the response then see the message we
         // need to show to the user. Finally, we'll send out a proper response.
         $status = Password::sendResetLink(
-            $request->only('email')
+            // accounts from Google have no password to reset; a key with "password" in it would be left out
+            $request->only('email') + ['kind' => fn ($query) => $query->whereNotNull('password')]
         );
 
         if ($status == Password::RESET_LINK_SENT) {

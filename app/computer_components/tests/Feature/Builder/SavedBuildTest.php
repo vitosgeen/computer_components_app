@@ -115,4 +115,75 @@ class SavedBuildTest extends TestCase
         $this->delete(route('builds.destroy', $saved->id))->assertRedirect('/builds');
         $this->assertSame(0, SavedBuild::count());
     }
+
+    public function test_an_owner_changes_hides_and_deletes_a_build(): void
+    {
+        [$ann, $bob] = User::factory(2)->create();
+        $this->actingAs($ann)->get(route('builds.create', $this->parts))->assertOk()->assertSee('Private: only you can see it');
+        $this->post(route('builds.store'), $this->parts + ['title' => 'My PC', 'private' => '1']);
+        $saved = SavedBuild::sole();
+        $this->assertTrue($saved->is_private);
+        $this->get($saved->url())->assertOk()->assertSee('Only you can see it.')->assertSee('noindex')->assertSee('Edit text')->assertSee('>Delete<', false);
+        $this->get('/builds/mine')->assertOk()->assertSee('My PC')->assertSee('class="post-private"', false);
+        $this->get('/builds')->assertDontSee('My PC');
+        $this->get('/sitemap.xml')->assertDontSee('my-pc');
+
+        $admin = User::factory()->create()->forceFill(['is_admin' => true]);
+        foreach ([$bob, $admin, null] as $other) {
+            $other ? $this->actingAs($other) : $this->post('/logout');
+            $this->get($saved->url())->assertNotFound();
+            $this->get("/builds/$saved->id")->assertNotFound(); // the title is not told either
+        }
+        $this->get(route('builds.edit', $saved->id))->assertRedirect('/login');
+        $this->actingAs($bob)->get('/builds/mine')->assertDontSee('My PC');
+        $this->get(route('builds.edit', $saved->id))->assertNotFound();
+        $this->get(route('builds.parts', $saved->id))->assertNotFound();
+        $this->patch(route('builds.update', $saved->id), ['title' => 'Stolen'])->assertNotFound();
+        $this->post(route('builds.store'), $this->parts + ['title' => 'Stolen', 'replace' => $saved->id])->assertNotFound();
+        $this->delete(route('builds.destroy', $saved->id))->assertNotFound();
+
+        $this->actingAs($ann)->get(route('builds.edit', $saved->id))->assertOk()->assertSee('value="My PC"', false)->assertSee('checked');
+        $this->patch(route('builds.update', $saved->id), ['title' => 'see www.spam'])->assertSessionHasErrors('title');
+        $this->patch(route('builds.update', $saved->id), ['title' => 'Our PC', 'comment' => 'Quiet', 'private' => '0'])->assertRedirect($saved->fresh()->url());
+        $this->assertSame(['Our PC', 'Quiet', false], [$saved->fresh()->title, $saved->fresh()->comment, $saved->fresh()->is_private]);
+        $this->get('/builds')->assertSee('Our PC');
+        $this->delete(route('builds.destroy', $saved->id))->assertRedirect('/builds/mine');
+        $this->assertSame(0, SavedBuild::count());
+    }
+
+    public function test_an_owner_changes_the_parts_in_the_builder(): void
+    {
+        $this->actingAs(User::factory()->create())->post(route('builds.store'), $this->parts + ['title' => 'My PC', 'comment' => 'Quiet', 'private' => '1']);
+        $saved = SavedBuild::sole();
+        $this->get(route('builds.parts', $saved->id))->assertRedirect(route('builder', $this->parts + ['step' => 'summary']));
+        $other = array_diff_key($this->parts, ['gpu' => 1]);
+        $this->get(route('builds.create', $other))->assertOk()->assertSee('You are changing')->assertSee('value="My PC"', false)->assertSee('Quiet')->assertSee('Save as a new build');
+        $this->post(route('builds.store'), $other + ['title' => 'My PC', 'private' => '1', 'replace' => $saved->id])->assertRedirect($saved->url());
+        $this->assertSame($other, SavedBuild::sole()->ids());
+        $this->get(route('builds.create', $other))->assertDontSee('You are changing');
+
+        $this->post(route('builds.store'), $this->parts + ['title' => 'My PC']);
+        $this->assertSame(2, SavedBuild::count());
+        $this->from('/builds/mine')->post(route('builds.store'), $this->parts + ['title' => 'My PC', 'replace' => $saved->id])->assertSessionHasErrors('title');
+        $this->post(route('builds.store'), $other + ['title' => 'Second']);
+        $this->patch(route('builds.update', $saved->id), ['title' => 'second'])->assertSessionHasErrors('title');
+        $this->assertSame('My PC', $saved->fresh()->title);
+    }
+
+    public function test_the_same_build_of_others_stays_theirs(): void
+    {
+        $post = $this->parts + ['title' => 'My PC', 'private' => '1'];
+        $this->post(route('builds.store'), $post);
+        $this->assertSame([false, null], [SavedBuild::sole()->is_private, SavedBuild::sole()->user_id]); // nobody could open a private one
+        foreach (User::factory(2)->create() as $user) {
+            $this->actingAs($user)->post(route('builds.store'), ['private' => '0'] + $post);
+            $this->post(route('builds.store'), $post); // saved again to hide it
+            $this->assertTrue($user->builds()->sole()->is_private);
+        }
+        $this->assertSame(3, SavedBuild::count());
+        $this->post('/logout');
+        $this->post(route('builds.store'), $post);
+        $this->assertSame(3, SavedBuild::count());
+        $this->post(route('builds.store'), ['title' => 'Mine now', 'replace' => 1] + $post)->assertForbidden();
+    }
 }

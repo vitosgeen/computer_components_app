@@ -15,6 +15,9 @@
     <p>Copy the address of the page. It holds the whole build, so anyone who opens it sees the same parts.</p>
     <p>When the build is complete and its parts go together, press “Save build” under it. It gets a page of its own in
         <a href="{{ route('builds.index') }}">Builds</a>, where everyone can see it.</p>
+    @if (config('services.google.client_id'))
+        <p>You need no account for that. If you <a href="{{ route('sign-in') }}">sign in with Google</a> first, you can later change or delete your builds, or keep them private.</p>
+    @endif
 
     <h2>My part is not on the list. Will it work?</h2>
     <p>It may. Manufacturers test only some of the memory and drives on sale. If the type is right, for example DDR5 memory for a DDR5 board,

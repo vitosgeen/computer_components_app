@@ -13,21 +13,36 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
-/** Builds saved by visitors, without an account. Every one is public at once; an admin can delete it. */
+/**
+ * Builds saved by visitors. Without an account every one is public at once, and only an admin can delete it. Those who
+ * signed in can change, hide and delete theirs.
+ */
 class SavedBuildController extends Controller
 {
     private const PER_PAGE = 24;
+
+    /** In the session: the build whose parts its owner went to change in the builder. */
+    private const CHANGING = 'changing_build';
 
     /** What advertises: an address of a site, with or without http. */
     private const LINK = '~://|www\.|\b[\w-]+\.(com|net|org|info|biz|ru|ua|io|xyz|shop|store|top|site|online|club|link|me|co)\b~iu';
 
     public function index(): View
     {
-        $builds = SavedBuild::latest('id')->paginate(self::PER_PAGE);
+        $builds = SavedBuild::public()->latest('id')->paginate(self::PER_PAGE);
 
         abort_if($builds->currentPage() > $builds->lastPage(), 404);
 
         return view(theme_path('frontend', 'pages.builds'), ['builds' => $builds, 'photos' => $this->photos($builds->getCollection())]);
+    }
+
+    public function mine(Request $request): View
+    {
+        $builds = $request->user()->builds()->latest('id')->paginate(self::PER_PAGE);
+
+        abort_if($builds->currentPage() > $builds->lastPage(), 404);
+
+        return view(theme_path('frontend', 'pages.my-builds'), ['builds' => $builds, 'photos' => $this->photos($builds->getCollection())]);
     }
 
     public function create(Request $request): View|RedirectResponse
@@ -40,6 +55,7 @@ class SavedBuildController extends Controller
         return view(theme_path('frontend', 'pages.build-new'), [
             'build' => $build,
             'names' => PartsCatalog::NAMES,
+            'changing' => $request->user()?->builds()->find($request->session()->get(self::CHANGING)),
             'title' => mb_substr($build->cpu->name.($build->gpu ? " and {$build->gpu->gpu}" : ''), 0, 80),
         ]);
     }
@@ -53,31 +69,87 @@ class SavedBuildController extends Controller
         if ($request->filled('website')) { // people do not see this field, only bots fill it
             return redirect()->route('builds.index');
         }
+        $text = $this->text($request);
+        if ($request->filled('replace')) {
+            $saved = $this->own($request, $request->integer('replace'));
+            if (! $saved->change($text, $build)) {
+                return $this->sameBuild();
+            }
+        } else {
+            $saved = SavedBuild::publish($build, $text, $request->user());
+        }
+        $request->session()->forget(self::CHANGING);
+
+        return redirect()->to($saved->url())->with('saved', true);
+    }
+
+    public function edit(Request $request, int $build): View
+    {
+        return view(theme_path('frontend', 'pages.build-edit'), ['saved' => $this->own($request, $build)]);
+    }
+
+    public function update(Request $request, int $build): RedirectResponse
+    {
+        $saved = $this->own($request, $build);
+
+        return $saved->change($this->text($request)) ? redirect()->to($saved->url())->with('saved', true) : $this->sameBuild();
+    }
+
+    /** Opens the parts in the builder; "Save build" there offers to change this build. */
+    public function parts(Request $request, int $build): RedirectResponse
+    {
+        $saved = $this->own($request, $build);
+        $request->session()->put(self::CHANGING, $saved->id);
+
+        return redirect()->route('builder', Build::fromIds($saved->ids())->ids() + ['step' => 'summary']);
+    }
+
+    public function show(Request $request, string $build): View|RedirectResponse
+    {
+        $saved = SavedBuild::findOrFail((int) $build);
+        $isOwn = $saved->isOf($request->user());
+        abort_if($saved->is_private && ! $isOwn, 404);
+        if ($build !== $saved->slug()) {
+            return redirect()->to($saved->url(), 301);
+        }
+
+        return view(theme_path('frontend', 'pages.build'), ['saved' => $saved, 'isOwn' => $isOwn, 'build' => Build::fromIds($saved->ids()), 'names' => PartsCatalog::NAMES]);
+    }
+
+    public function destroy(Request $request, int $build): RedirectResponse
+    {
+        $saved = SavedBuild::findOrFail($build);
+        $isOwn = $saved->isOf($request->user());
+        abort_unless($isOwn || $request->user()->can('admin'), $saved->is_private ? 404 : 403);
+        $saved->delete();
+
+        return redirect()->route($isOwn ? 'builds.mine' : 'builds.index');
+    }
+
+    private function own(Request $request, int $build): SavedBuild
+    {
+        abort_if($request->user() === null, 403);
+
+        return $request->user()->builds()->findOrFail($build);
+    }
+
+    /** @return array{title: string, comment: ?string, is_private: bool} */
+    private function text(Request $request): array
+    {
         // 0 is "no link found"; false is broken UTF-8, which the database would not take
         $noLinks = fn (string $name, mixed $value, callable $fail) => preg_match(self::LINK, (string) $value) !== 0 ? $fail('Links are not allowed here.') : null;
         $input = $request->validate([
             'title' => ['bail', 'required', 'string', 'min:3', 'max:80', $noLinks],
             'comment' => ['bail', 'nullable', 'string', 'max:1000', $noLinks],
+            'private' => ['nullable', 'boolean'],
         ]);
 
-        return redirect()->to(SavedBuild::publish($build, $input['title'], $input['comment'] ?? null)->url())->with('saved', true);
+        return ['title' => $input['title'], 'comment' => $input['comment'] ?? null, 'is_private' => $request->user() !== null && $request->boolean('private')];
     }
 
-    public function show(string $build): View|RedirectResponse
+    private function sameBuild(): RedirectResponse
     {
-        $saved = SavedBuild::findOrFail((int) $build);
-        if ($build !== $saved->slug()) {
-            return redirect()->to($saved->url(), 301);
-        }
-
-        return view(theme_path('frontend', 'pages.build'), ['saved' => $saved, 'build' => Build::fromIds($saved->ids()), 'names' => PartsCatalog::NAMES]);
-    }
-
-    public function destroy(int $build): RedirectResponse
-    {
-        SavedBuild::findOrFail($build)->delete();
-
-        return redirect()->route('builds.index');
+        return back()->withInput()->withErrors(['title' => 'You have already saved these parts with this title.']);
     }
 
     private function build(Request $request): Build

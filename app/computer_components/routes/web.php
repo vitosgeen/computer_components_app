@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\BuilderController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
@@ -19,12 +20,20 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/guides', [PageController::class, 'guides'])->name('guides');
 Route::get('/guides/gpu-power-supply-and-length', [PageController::class, 'gpuChart'])->name('guides.gpu');
 Route::get('/support', [PageController::class, 'support'])->name('support');
+Route::get('/privacy', [PageController::class, 'privacy'])->name('privacy');
 Route::get('/builder', [BuilderController::class, 'show'])->name('builder');
 Route::get('/builds', [SavedBuildController::class, 'index'])->name('builds.index');
 Route::get('/builds/new', [SavedBuildController::class, 'create'])->name('builds.create');
 Route::post('/builds', [SavedBuildController::class, 'store'])->middleware('throttle:20,60')->name('builds.store');
+Route::middleware('auth')->group(function () {
+    Route::get('/builds/mine', [SavedBuildController::class, 'mine'])->name('builds.mine');
+    Route::get('/builds/{build}/edit', [SavedBuildController::class, 'edit'])->where('build', '[0-9]{1,9}')->name('builds.edit');
+    Route::get('/builds/{build}/parts', [SavedBuildController::class, 'parts'])->where('build', '[0-9]{1,9}')->name('builds.parts');
+    Route::patch('/builds/{build}', [SavedBuildController::class, 'update'])->where('build', '[0-9]{1,9}')->middleware('throttle:60,60,change')->name('builds.update');
+    Route::delete('/builds/{build}', [SavedBuildController::class, 'destroy'])->where('build', '[0-9]{1,9}')->name('builds.destroy');
+    Route::delete('/account', [AccountController::class, 'destroy'])->name('account.destroy');
+});
 Route::get('/builds/{build}', [SavedBuildController::class, 'show'])->where('build', '[0-9]{1,9}(-.*)?')->name('builds.show');
-Route::delete('/builds/{build}', [SavedBuildController::class, 'destroy'])->whereNumber('build')->middleware(['auth', 'can:admin'])->name('builds.destroy');
 Route::get('/{kind}/{part}', [PartController::class, 'show'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}(-.*)?')->name('part');
 Route::get('/{kind}/{part}/offers', [OfferController::class, 'ebay'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}')->middleware('throttle:60,1')->name('part.offers');
 Route::get('/{kind}/{part}/price', [OfferController::class, 'price'])->whereIn('kind', array_keys(PartPage::KINDS))->where('part', '[0-9]{1,9}')->middleware('throttle:120,1,price')->name('part.price');
@@ -34,10 +43,10 @@ Route::get('/robots.txt', [SitemapController::class, 'robots']);
 // routes with inertia
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
-    ->middleware(['auth', 'verified'])
+    ->middleware(['auth', 'verified', 'can:password-account'])
     ->name('dashboard');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'can:password-account'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

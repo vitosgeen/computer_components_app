@@ -35,6 +35,13 @@ return [
         ],
     ],
 
+    // signing in for visitors; without the keys the site has no such button
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => '/auth/google/callback',
+    ],
+
     // the parser's API (computer_components_parser, `make run-api`), read by app:import-parts
     'parser' => [
         'url' => env('MOTHERBOARDS_API_URL', preg_replace('#/login/?$#', '', (string) env('MOTHERBOARDS_API_LOGIN_URL'))),
