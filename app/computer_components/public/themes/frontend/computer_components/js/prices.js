@@ -54,7 +54,7 @@
         ask();
     }
 
-    /* The sum of the cheapest offers, only when each part of the build has one. eBay does not allow average prices. */
+    /* The sum of the cheapest offers, once all parts were asked about; it tells how many of them have one. eBay does not allow average prices. */
     function total() {
         const place = root.querySelector('[data-total]');
         if (!place) return;
@@ -66,9 +66,8 @@
             const sum = costs.reduce((all, { dataset }) => all + Number(dataset.cost) + Number(dataset.shipping), 0);
             const dollars = sum.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
             const shipping = unknown === 0 ? 'with shipping' : `+ shipping of ${unknown === 1 ? 'one part' : `${unknown} parts`}`;
-            text = costs.length === links.length
-                ? `Total on eBay: <strong>${dollars}</strong> ${shipping}`
-                : `${costs.length} of ${links.length} parts found on eBay. The total appears when all of them are.`;
+            const found = costs.length === links.length ? 'Total on eBay:' : `${costs.length} of ${links.length} parts found on eBay:`;
+            text = costs.length ? `${found} <strong>${dollars}</strong> ${shipping}` : 'None of these parts found on eBay.';
         }
         if (place.dataset.total !== text) { // a change calls find() again
             place.dataset.total = text;
