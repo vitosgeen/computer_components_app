@@ -96,6 +96,9 @@ class ChipsetFactsTest extends TestCase
             $this->assertSame($earliest, BiosVersion::earliest((string) $listed), (string) $listed);
         }
         $this->assertNull(BiosVersion::earliest(null));
+        $this->assertSame(['F2', '', null], [BiosVersion::first(['F10', null, 'F2']), BiosVersion::first(['0245', 'all']), BiosVersion::first([null, ''])]);
+        $this->assertSame([true, false, true, null, null], [BiosVersion::isLater('F10', 'F2'), BiosVersion::isLater('F2', 'F2'),
+            BiosVersion::isLater(BiosVersion::BETA, BiosVersion::BETA), BiosVersion::isLater(null, 'F2'), BiosVersion::isLater('F2', null)]);
         foreach ([['F2', 'F10'], ['', '0245'], ['0803', '1203'], ['7D75v19', '7D75v1A'], ['7D75v1A', '7D75vA0'], ['7D75vA9', '7D75vAM'], ['F99', '~'], ['3.05', '3.10']] as [$early, $late]) {
             $this->assertLessThan(0, BiosVersion::compare(strtoupper($early), strtoupper($late)), "$early $late");
             $this->assertGreaterThan(0, BiosVersion::compare(strtoupper($late), strtoupper($early)), "$late $early");

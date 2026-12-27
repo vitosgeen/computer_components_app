@@ -23,10 +23,10 @@
     $kept = array_diff_key($ids, [$slot => 1]);
 @endphp
 
-@section('title', "$name: $about | BuildYourPC")
+@section('title', "$name: " . ($facts ? "compatible {$facts->topics()}" : $about) . ' | BuildYourPC')
 
 @push('head')
-    <meta name="description" content="{{ implode(': ', array_filter([$name, collect($specs)->take(4)->map(fn ($value, $label) => mb_strtolower($label) . " $value")->join(', ')])) }}. {{ $summary }}">
+    <meta name="description" content="{{ $facts?->summary() ?? implode(': ', array_filter([$name, collect($specs)->take(4)->map(fn ($value, $label) => mb_strtolower($label) . " $value")->join(', ')])) . ". $summary" }}">
     <link rel="canonical" href="{{ PartPage::url($part) }}">
     @include(theme_path('frontend', 'partials.breadcrumbs'), ['path' => [[$plural[$slot], PartSections::url($slot)],
         ...$section ? [[$section->name, PartSections::url($slot, $section)]] : [], [$name, PartPage::url($part)]]])
@@ -85,6 +85,10 @@
             </p>
         </div>
     </div>
+
+    @if ($facts)
+        @include(theme_path('frontend', 'partials.processor'), ['name' => $part->name, 'sections' => $factSections['board'], 'memory' => $factSections['memory']])
+    @endif
 
     @if (config('shops.ebay.client_id'))
         <section id="offers">

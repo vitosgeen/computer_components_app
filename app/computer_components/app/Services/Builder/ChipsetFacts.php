@@ -38,17 +38,14 @@ class ChipsetFacts
         $known = [];
         $counts = array_fill_keys(array_reverse(CpuGenerations::of($socket)), ['listed' => 0, 'stated' => 0, 'all' => 0, 'some' => 0]);
         foreach ($links as $rows) {
-            $versions = $rows->map(function (object $row) use (&$known) {
-                return $known[$row->bios ?? ''] ??= [BiosVersion::earliest($row->bios)];
-            })->map(fn (array $version) => $version[0]);
-            $stated = $versions->filter(fn (?string $version) => $version !== null)->unique()->all();
-            usort($stated, BiosVersion::compare(...));
+            $first = BiosVersion::first($rows->pluck('bios')->unique());
             $later = []; // generation => whether each processor needs a later version than the earliest of the board
-            foreach ($rows as $i => $row) {
+            foreach ($rows as $row) {
                 if ($generation = $cpus[$row->cpu_id] ?? null) {
                     $later[$generation] ??= [];
-                    if ($versions[$i] !== null) {
-                        $later[$generation][] = $versions[$i] === BiosVersion::BETA || $versions[$i] !== $stated[0];
+                    $needs = $known[$row->bios.' '.$first] ??= [BiosVersion::isLater(BiosVersion::earliest($row->bios), $first)];
+                    if ($needs[0] !== null) {
+                        $later[$generation][] = $needs[0];
                     }
                 }
             }

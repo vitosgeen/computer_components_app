@@ -31,6 +31,21 @@ class BiosVersion
         return $versions[0] ?? null;
     }
 
+    /** The earliest of all versions in the list of a board; null if it states none. */
+    public static function first(iterable $listed): ?string
+    {
+        $versions = collect($listed)->map(self::earliest(...))->filter(fn (?string $version) => $version !== null)->unique()->all();
+        usort($versions, self::compare(...));
+
+        return $versions[0] ?? null;
+    }
+
+    /** Whether a processor with this version needs a later BIOS than the first one of the board; null if that is not known. */
+    public static function isLater(?string $version, ?string $first): ?bool
+    {
+        return $version === null || $first === null ? null : $version === self::BETA || $version !== $first;
+    }
+
     /** Below zero if the first one is earlier. */
     public static function compare(string $one, string $other): int
     {

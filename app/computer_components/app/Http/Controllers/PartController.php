@@ -9,6 +9,7 @@ use App\Models\StorageDevice;
 use App\Services\Builder\Build;
 use App\Services\Builder\ChipFacts;
 use App\Services\Builder\ChipsetFacts;
+use App\Services\Builder\CpuFacts;
 use App\Services\Builder\PartPage;
 use App\Services\Builder\PartsCatalog;
 use App\Services\Builder\PartSections;
@@ -100,7 +101,11 @@ class PartController extends Controller
             return redirect()->to(PartPage::url($part, $build->ids()), 301);
         }
 
+        $facts = $slot === 'cpu' ? CpuFacts::of($part) : null;
+
         return view(theme_path('frontend', 'pages.part'), [
+            'facts' => $facts,
+            'factSections' => $facts ? ['board' => $sections->of('board'), 'memory' => $sections->of('memory')] : [],
             'slot' => $slot,
             'part' => $part,
             'section' => $sections->matching($slot, match (true) {
