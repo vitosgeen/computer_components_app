@@ -8,6 +8,7 @@ use App\Models\Motherboard;
 use App\Models\StorageDevice;
 use App\Services\Builder\Build;
 use App\Services\Builder\ChipFacts;
+use App\Services\Builder\ChipsetFacts;
 use App\Services\Builder\PartPage;
 use App\Services\Builder\PartsCatalog;
 use App\Services\Builder\PartSections;
@@ -49,6 +50,7 @@ class PartController extends Controller
 
         // they stay when the list is filtered, so that the page does not jump
         $facts = $slot === 'gpu' && $section?->filter === 'chip' && $list['parts']->onFirstPage() ? ChipFacts::of($section->value) : null;
+        $chipset = $slot === 'board' && $section?->filter === 'chipset' && $list['parts']->onFirstPage() ? ChipsetFacts::of($section->value) : null;
 
         return view(theme_path('frontend', 'pages.parts'), $list + [
             'kind' => ucfirst(PartPage::plural($kind)),
@@ -65,6 +67,8 @@ class PartController extends Controller
             'twin' => $twin ? [$other, $twin] : null,
             'indexed' => ! $asked && ($input['sort'] ?? '') === '',
             'facts' => $facts,
+            'chipset' => $chipset,
+            'forBoards' => $chipset ? ['cpu' => $sections->of('cpu'), 'memory' => $sections->of('memory')] : [],
             'supplies' => $facts ? $sections->of('psu') : null,
             'showAll' => false,
             'names' => PartsCatalog::NAMES,

@@ -7,6 +7,11 @@
     $kept = ['sort' => $sort ?: null];
     $tells = ['board' => 'supported processors, memory and drives', 'cooler' => 'sockets, size and noise', 'gpu' => 'size, power connectors and power supply',
         'psu' => 'connectors, length and efficiency', 'case' => 'what fits'][$step] ?? 'compatible motherboards';
+    $title = match (true) {
+        $facts !== null => "$section->name: " . ($facts->connectors()->isEmpty() ? 'power supply and card length' : 'power supply, card length and connectors'),
+        $chipset !== null => "$section->name motherboards: supported {$chipset->topics()}",
+        default => "$heading$number: $tells",
+    };
     // the lists to go on to
     $more = match (true) {
         $section === null => ['socket' => 'By socket', 'chipset' => 'By chipset', 'maker' => 'By manufacturer', 'type' => 'By type',
@@ -18,13 +23,13 @@
     };
 @endphp
 
-@section('title', $facts ? "$section->name: " . ($facts->connectors()->isEmpty() ? 'power supply and card length' : 'power supply, card length and connectors') . ' | BuildYourPC' : "$heading$number: $tells | BuildYourPC")
+@section('title', "$title | BuildYourPC")
 
 @push('head')
     @if (config('shops.ebay.client_id'))
         <script src="{{ theme_asset('js/prices.js') }}" defer></script>
     @endif
-    <meta name="description" content="{{ $facts?->summary() ?? $about }}">
+    <meta name="description" content="{{ ($facts ?? $chipset)?->summary() ?? $about }}">
     @if ($indexed)
         <link rel="canonical" href="{{ PartSections::url($step, $section, $number ? ['page' => $parts->currentPage()] : []) }}">
         @if ($section)
@@ -56,6 +61,9 @@
 
         @if ($facts)
             @include(theme_path('frontend', 'partials.chip'), ['sections' => $supplies])
+            <h2>All {{ $heading }}</h2>
+        @elseif ($chipset)
+            @include(theme_path('frontend', 'partials.chipset'), ['facts' => $chipset, 'sections' => $forBoards['cpu'], 'memory' => $forBoards['memory']])
             <h2>All {{ $heading }}</h2>
         @endif
 

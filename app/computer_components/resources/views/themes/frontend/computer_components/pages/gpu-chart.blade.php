@@ -26,7 +26,7 @@
 
     @foreach ($chips as $brand => $rows)
         <h2 id="{{ Str::slug($brand) }}">{{ $brand }}</h2>
-        <table class="parts chart" aria-labelledby="{{ Str::slug($brand) }}">
+        <table class="parts chart chart-gpu" aria-labelledby="{{ Str::slug($brand) }}">
             <thead>
                 <tr>
                     <th scope="col">Chip</th>
