@@ -15,8 +15,10 @@ echo "1/4 Building $(git log -1 --format='%h %s')"
 docker build -q -t computer-components:latest --build-context scripts=. -f Dockerfile ../app/computer_components
 
 echo "2/4 Sending it to $server"
-ssh "$server" "mkdir -p $folder/thumbs $folder/backups && chmod 700 $folder/backups"
-tar -c compose.yml compose.edge.yml Caddyfile backup.sh make-env.sh | ssh "$server" "tar -x --no-same-owner -C $folder"
+ssh "$server" "mkdir -p $folder/thumbs $folder/backups/drive $folder/drive && chmod 700 $folder/backups $folder/drive"
+# the code goes into the copies for Google Drive
+git -C .. archive --format=tar.gz HEAD | ssh "$server" "cat > $folder/source.tar.gz.part && gzip -t $folder/source.tar.gz.part && mv $folder/source.tar.gz.part $folder/source.tar.gz"
+tar -c compose.yml compose.edge.yml Caddyfile backup.sh drive.sh drive-setup.sh make-env.sh | ssh "$server" "tar -x --no-same-owner -C $folder"
 ssh -t "$server" "bash $folder/make-env.sh"
 # the version that works now stays as "previous", see README.md
 ssh "$server" 'id=$(docker ps -q --filter label=com.docker.compose.project=computer-components --filter label=com.docker.compose.service=site --filter health=healthy)
@@ -27,5 +29,9 @@ echo "3/4 Updating the database"
 ssh "$server" "cd $folder && docker compose up -d --wait db && docker compose run --rm -T backup once && docker compose run --rm -T site php artisan migrate --force"
 
 echo "4/4 Starting"
-ssh "$server" "cd $folder && docker compose up -d --wait --remove-orphans && docker image prune -f --filter label=project=computer-components > /dev/null"
+ssh "$server" "cd $folder && docker compose up -d --wait --remove-orphans && docker compose up -d --no-deps --force-recreate backup drive && docker image prune -f --filter label=project=computer-components > /dev/null"
+ssh "$server" "cd $folder"' && [ ! -s drive/rclone.conf ] || {
+    echo "Last copy in Google Drive: $(cat drive/last-sent 2> /dev/null || echo none)"
+    [ -n "$(find drive/last-sent -mmin -2880 2> /dev/null)" ] || echo "WARNING: none for two days, see docker compose logs drive backup"
+}'
 echo "Done"

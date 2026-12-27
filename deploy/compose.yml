@@ -72,7 +72,20 @@ services:
     volumes:
       - ./backups:/backups
       - ./backup.sh:/backup.sh:ro
+      - .:/site:ro
     entrypoint: ["bash", "/backup.sh"]
+    logging: *logging
+
+  drive: # sends an encrypted copy to Google Drive every day, after drive-setup.sh
+    image: rclone/rclone:1
+    mem_limit: 256m
+    restart: unless-stopped
+    volumes:
+      - ./drive:/config/rclone
+      - ./backups/drive:/copies:ro
+      - ./drive.sh:/drive.sh:ro
+    entrypoint: ["sh"]
+    command: ["/drive.sh"]
     logging: *logging
 
 volumes:

@@ -67,8 +67,30 @@
 
     ls backups
     gunzip -c backups/НАЗВА.sql.gz | docker compose exec -T db sh -c 'MYSQL_PWD=$MARIADB_PASSWORD exec mariadb -u "$MARIADB_USER" "$MARIADB_DATABASE"'
+    docker compose exec site php artisan migrate --force
     docker compose exec site php artisan up
 
-Копії робляться щодня й лежать на тому самому сервері. Час від часу забирай їх до себе:
+## Копії в Google Drive
 
-    scp -r user@server:computer-components/backups .
+Щодня сервер пакує базу, `.env`, маленькі фото й код в один зашифрований файл і надсилає його в папку `site-backups` на Google Drive. Там лежать копії за 30 днів. Один раз треба підключити:
+
+1. У https://console.cloud.google.com увімкни **Google Drive API** і створи клієнт типу **Desktop app**. Застосунок має бути опублікований (Audience), інакше доступ зникне за тиждень.
+2. Зі свого комп'ютера:
+
+        ssh -t -L 53682:localhost:53682 user@server 'bash computer-components/drive-setup.sh'
+
+3. Збережи пароль, який покаже скрипт. Без нього копії не відкрити.
+
+Коли востаннє надіслано, `deploy.sh` пише наприкінці.
+
+### Відновити сайт на новому сервері
+
+1. Завантаж останній файл з Google Drive і розпакуй (запитає пароль):
+
+        mkdir copy && openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in НАЗВА.tar.gz.enc | tar -xz -C copy
+
+2. Візьми код з GitHub. Якщо його там немає, розпакуй `copy/source.tar.gz` і виконай у ньому `git init && git add -A && git commit -m restore`: без git `deploy.sh` не працює.
+3. На новому сервері зроби папку `computer-components`, поклади туди `copy/.env` і `copy/thumbs`, виконай `chmod 600 .env`. Якщо там немає спільного Caddy, заміни в `.env` рядки `COMPOSE_FILE=compose.yml` і `SITE_ADDRESS=ДОМЕН`.
+4. Виклади сайт: `deploy/deploy.sh user@server`.
+5. Поклади `copy/НАЗВА.sql.gz` у `computer-components/backups`, виконай `docker compose exec site php artisan down` і віднови базу, як написано вище.
+6. Зміни в домені запис `A` на новий сервер.

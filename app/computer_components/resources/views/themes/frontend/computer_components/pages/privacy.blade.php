@@ -32,14 +32,14 @@
     <p>We use this only to know which builds are yours and to show you your account. Other visitors do not see it, and we do not give it to anyone.</p>
 
     <h2>How to delete it</h2>
-    <p>Sign in, open “My builds” and choose “Delete the account”. Your name, your email and all builds saved in that account are deleted at once. Copies in our backups are gone after about a week.</p>
+    <p>Sign in, open “My builds” and choose “Delete the account”. Your name, your email and all builds saved in that account are deleted at once. Copies in our backups are gone after about a month.</p>
     @if (config('app.contact_email'))
         <p>To delete a build that you saved without signing in, write to us.</p>
     @endif
 
     <h2>Other companies</h2>
     <p>Your browser loads some things straight from others, who then see your IP address: fonts from Bunny Fonts, styles and scripts from jsDelivr, and photos of some parts from their manufacturers. Signing in happens at Google, under the <a href="https://policies.google.com/privacy" rel="nofollow noopener">privacy policy of Google</a>. Offers link to eBay; we do not tell eBay who you are.</p>
-    <p>The site and its data are on a rented server in the United States.</p>
+    <p>The site and its data are on a rented server in the United States. Encrypted backups are kept in Google Drive too; Google cannot read them.</p>
 
     <h2>Changes and questions</h2>
     <p>If this policy changes, the new text and its date will be on this page.</p>
