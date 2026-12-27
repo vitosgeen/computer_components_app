@@ -96,7 +96,8 @@ class PartMatcher
         foreach ($query->lazyById() as $part) {
             $codes = match ($kind) {
                 'cpu' => [$part->name],
-                'memory' => [preg_replace('/\s+ver\b.*$/i', '', $part->part_number)],
+                // the lists of board makers add the version of the chips or the profile: "CMK16GX4M2B3200C16(Ver4.24)"
+                'memory' => [preg_replace('/[\s(（]+(ver\b|ver\d|profile\s*\d).*$/iu', '', $part->part_number)],
                 'storage' => $this->storageCodes($part->model),
                 'board' => [$part->title],
                 default => [$part->name, $part->model],

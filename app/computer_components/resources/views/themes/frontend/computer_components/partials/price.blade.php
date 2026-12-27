@@ -4,7 +4,7 @@
     @if ($offer['similar'])
         Similar from
     @endif
-    <strong>${{ number_format($offer['price'], 2) }}</strong>
+    <strong @unless ($offer['similar']) data-cost="{{ $offer['price'] }}" data-shipping="{{ $offer['shipping'] }}" @endunless>${{ number_format($offer['price'], 2) }}</strong>
     @if ($offer['shipping'] !== 0.0)
         + {{ $offer['shipping'] ? '$' . number_format($offer['shipping'], 2) . ' ' : '' }}shipping
     @endif

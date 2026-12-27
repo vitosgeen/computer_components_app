@@ -124,6 +124,7 @@ a.part-title:hover { color: var(--accent); text-decoration: underline; }
 /* summary */
 .summary { margin: 0 0 1.5rem; border-top: 1px solid var(--line); }
 .summary-row { display: grid; grid-template-columns: 14rem minmax(0, 1fr); align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.summary-total { min-height: 1.6em; margin: 0 0 1rem; font-size: 1.125rem; }
 .summary dt { display: flex; align-items: center; gap: .9rem; color: var(--muted); font-weight: 500; }
 .status-check { display: block; }
 .summary dd { display: grid; gap: .2rem; justify-items: start; margin: 0; }

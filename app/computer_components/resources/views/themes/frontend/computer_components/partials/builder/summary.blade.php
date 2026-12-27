@@ -9,6 +9,10 @@
     'psu' => $build->psu ? [$build->psu->watts . ' W', $build->psu->efficiency ? '80 PLUS ' . $build->psu->efficiency : null, $build->psu->form_factor] : [],
     'case' => $build->case ? [$build->case->case_type] : [],
 ])
+{{-- prices.js writes the total here; not when a part of a saved build is gone, as it would be too low --}}
+@if (config('shops.ebay.client_id') && $build->ids() && ! array_diff_key($parts ?? [], $build->ids()))
+    <p class="summary-total" role="status" data-total></p>
+@endif
 <dl class="summary">
     @foreach (($parts ?? null) ? array_intersect_key($names, $parts) : $names as $slot => $name)
         <div class="summary-row">
@@ -20,8 +24,11 @@
             </dt>
             <dd>
                 @if ($build->$slot)
-                    <a class="part-title" href="{{ \App\Services\Builder\PartPage::url($build->$slot, $build->ids()) }}">{{ $build->title($slot) }}</a>
+                    <a class="part-title" id="part-{{ $slot }}" href="{{ \App\Services\Builder\PartPage::url($build->$slot, $build->ids()) }}">{{ $build->title($slot) }}</a>
                     <span class="summary-details">{{ implode(', ', array_filter($details[$slot])) }}</span>
+                    @if (config('shops.ebay.client_id'))
+                        <span class="part-price"><a hidden aria-describedby="part-{{ $slot }}" data-price="{{ route('part.price', ['kind' => array_search($slot, \App\Services\Builder\PartPage::KINDS, true), 'part' => $build->$slot->id]) }}" href="{{ \App\Services\Builder\PartPage::url($build->$slot, $build->ids()) }}#offers"></a></span>
+                    @endif
                     @if ($status = $build->status($slot))
                         <span>@include(theme_path('frontend', 'partials.builder.status'), ['short' => false, 'checks' => \App\Services\Builder\Fit::checks($build, $slot)])</span>
                     @endif

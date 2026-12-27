@@ -5,7 +5,10 @@ namespace Tests\Feature\Prices;
 use App\Models\Cpu;
 use App\Models\GraphicsCard;
 use App\Models\Manufacturer;
+use App\Models\Memory;
+use App\Models\SavedBuild;
 use App\Services\Builder\PartPage;
+use App\Services\Prices\PartMatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -83,6 +86,44 @@ class OffersOnPageTest extends TestCase
         }
         config(['shops.ebay.client_id' => null]);
         $this->get('/graphics-cards')->assertOk()->assertSee('VENTUS')->assertDontSee('eBay')->assertDontSee('data-price')->assertDontSee('prices.js');
+    }
+
+    public function test_prices_of_a_build(): void
+    {
+        $build = "/builder?cpu={$this->cpu->id}&step=summary";
+        $this->get($build)->assertOk()->assertSee('data-price="'.url("/processors/{$this->cpu->id}/price").'"', false)->assertSee('data-total', false);
+        $this->get('/builder?step=summary')->assertOk()->assertDontSee('data-total', false);
+        $saved = SavedBuild::forceCreate(['title' => 'Mine', 'fingerprint' => 'f', 'parts' => ['cpu' => ['id' => $this->cpu->id, 'name' => 'Ryzen 5 5600']]]);
+        $this->get($saved->url())->assertOk()->assertSee('data-price=', false)->assertSee('data-total', false)->assertSee('js/prices.js');
+        $saved->forceFill(['parts' => $saved->parts + ['case' => ['id' => 999999, 'name' => 'Gone']]])->save();
+        $this->get($saved->url())->assertOk()->assertSee('Gone')->assertSee('data-price=', false)->assertDontSee('data-total', false);
+
+        $offer = ['title' => 'x', 'price' => 1100.5, 'shipping' => 12.99, 'url' => 'https://ebay.test/1', 'country' => 'US', 'similar' => null];
+        $page = fn () => $this->get("/processors/{$this->cpu->id}/price");
+        $this->known([$offer]);
+        $page()->assertSee('data-cost="1100.5" data-shipping="12.99"', false);
+        $this->known([['shipping' => 0.0] + $offer]);
+        $page()->assertSee('data-shipping="0"', false);
+        $this->known([['shipping' => null] + $offer]);
+        $page()->assertSee('data-shipping=""', false);
+        $this->known([['similar' => 5] + $offer]);
+        $page()->assertDontSee('data-cost', false); // another model does not count
+
+        config(['shops.ebay.client_id' => null]);
+        $this->get($build)->assertOk()->assertDontSee('data-price', false)->assertDontSee('data-total', false);
+    }
+
+    public function test_memory_is_searched_for_without_the_version(): void
+    {
+        foreach ([
+            'CMK16GX4M2B3200C16(Ver4.24)', 'CMK16GX4M2B3200C16 ver4.32', 'CMK16GX4M2B3200C16 (Ver 5.33.01)', 'CMK16GX4M2B3200C16（Ver3.32）',
+            'CMK16GX4M2B3200C16 ver.5.43.13', 'CMK16GX4M2B3200C16(Profile2) ver5.29', 'CMK16GX4M2B3200C16',
+        ] as $i => $number) {
+            $id = Memory::forceCreate(['key' => "m$i", 'vendor' => 'CORSAIR', 'part_number' => $number, 'modules' => 2])->id;
+            $matcher = new PartMatcher('memory');
+            $this->assertSame('corsair cmk16gx4m2b3200c16', $matcher->searchWords($id), $number);
+            $this->assertContains($id, $matcher->findInTitle('Corsair Vengeance LPX 16GB (2x8GB) DDR4 3200 CMK16GX4M2B3200C16'), $number);
+        }
     }
 
     public function test_lists_leave_requests_for_the_pages_of_parts(): void

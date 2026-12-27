@@ -3,6 +3,9 @@
 @section('title', "$saved->title | BuildYourPC")
 
 @push('head')
+    @if (config('shops.ebay.client_id'))
+        <script src="{{ theme_asset('js/prices.js') }}" defer></script>
+    @endif
     @if ($saved->is_private)
         <meta name="robots" content="noindex">
     @endif
@@ -16,7 +19,7 @@
 @endpush
 
 @section('content')
-<main class="wrap part-page post-page">
+<main class="wrap part-page post-page" data-prices>
     <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ route($isOwn ? 'builds.mine' : 'builds.index') }}">{{ $isOwn ? 'My builds' : 'Builds' }}</a></nav>
     @if (session('saved'))
         <p class="post-saved" role="status">Your build is saved. {{ $saved->is_private ? 'Only you can see it.' : 'Everyone can see it at this address.' }}</p>

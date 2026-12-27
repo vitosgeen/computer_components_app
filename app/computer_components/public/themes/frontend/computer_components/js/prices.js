@@ -1,9 +1,9 @@
 /*
  * Prices in the lists of parts. The shop allows few requests a day, so only the rows that stay on the screen for a moment
- * ask for theirs, a few at a time. app.js replaces the lists, so new rows are looked for after every change.
+ * ask for theirs, a few at a time. The parts of a build all ask, for the total. app.js replaces the lists, so new rows are looked for after every change.
  */
 (function () {
-    const root = document.querySelector('[data-live]');
+    const root = document.querySelector('[data-live], [data-prices]');
     if (!root) return;
 
     const known = new Map(); // address => price, so that a row seen again shows it at once
@@ -42,7 +42,37 @@
         for (const place of root.querySelectorAll('.part-price')) {
             const link = place.firstElementChild;
             if (!link.hidden || tried.has(place)) continue;
-            isKnown(link) ? show(link) : observer.observe(place);
+            if (isKnown(link)) {
+                show(link);
+            } else if (place.closest('.summary')) {
+                visible.add(place);
+            } else {
+                observer.observe(place);
+            }
+        }
+        total();
+        ask();
+    }
+
+    /* The sum of the cheapest offers, only when each part of the build has one. eBay does not allow average prices. */
+    function total() {
+        const place = root.querySelector('[data-total]');
+        if (!place) return;
+        const links = [...root.querySelectorAll('.summary .part-price > a')];
+        let text = '';
+        if (links.every((link) => !link.hidden)) {
+            const costs = links.map((link) => link.querySelector('[data-cost]')).filter(Boolean);
+            const unknown = costs.filter((cost) => cost.dataset.shipping === '').length;
+            const sum = costs.reduce((all, { dataset }) => all + Number(dataset.cost) + Number(dataset.shipping), 0);
+            const dollars = sum.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+            const shipping = unknown === 0 ? 'with shipping' : `+ shipping of ${unknown === 1 ? 'one part' : `${unknown} parts`}`;
+            text = costs.length === links.length
+                ? `Total on eBay: <strong>${dollars}</strong> ${shipping}`
+                : `${costs.length} of ${links.length} parts found on eBay. The total appears when all of them are.`;
+        }
+        if (place.dataset.total !== text) { // a change calls find() again
+            place.dataset.total = text;
+            place.innerHTML = text;
         }
     }
 
@@ -67,6 +97,8 @@
             if (response.status === 429) {
                 silence = Date.now() + 60000;
                 setTimeout(ask, 60000);
+                asked.delete(url);
+                return; // it stays among the visible ones and asks again
             }
         } catch {
             // the list is of use without prices
@@ -75,6 +107,7 @@
         visible.delete(place);
         observer.unobserve(place);
         root.querySelectorAll('.part-price > [hidden]').forEach((link) => isKnown(link) && show(link));
+        total();
         ask();
     }
 
