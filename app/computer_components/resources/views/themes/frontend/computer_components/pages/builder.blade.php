@@ -47,7 +47,7 @@
         <h1>{{ $headings[$step] }}</h1>
 
         @if ($step === 'summary')
-            <p class="lead-text">The address of this page holds the whole build. Copy it to share the build{{ $build->canBeSaved() ? ', or save it to publish it in Builds' : '' }}.</p>
+            <p class="lead-text" @if ($build->canBeSaved()) data-ready="{{ implode('-', $build->ids()) }}" @endif>The address of this page holds the whole build. Copy it to share the build{{ $build->canBeSaved() ? ', or save it to publish it in Builds' : '' }}.</p>
             @include(theme_path('frontend', 'partials.builder.summary'), ['parts' => null])
             <div class="part-actions">
                 @if ($build->ids())

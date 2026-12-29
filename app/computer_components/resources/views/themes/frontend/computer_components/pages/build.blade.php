@@ -2,9 +2,11 @@
 
 @section('title', "$saved->title | BuildYourPC")
 
-@unless ($saved->is_private)
+@if ($saved->is_private)
+    @section('uncounted', 'yes')
+@else
     @section('social-image', route('builds.card', ['build' => $saved->id, 'v' => $saved->updated_at->timestamp]))
-@endunless
+@endif
 
 @push('head')
     @if (config('shops.ebay.client_id'))
@@ -26,7 +28,7 @@
 <main class="wrap part-page post-page" data-prices>
     <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ route($isOwn ? 'builds.mine' : 'builds.index') }}">{{ $isOwn ? 'My builds' : 'Builds' }}</a></nav>
     @if (session('saved'))
-        <p class="post-saved" role="status">Your build is saved. {{ $saved->is_private ? 'Only you can see it.' : 'Everyone can see it at this address.' }}</p>
+        <p class="post-saved" role="status" @if (session('saved') === 'new') data-new-build @endif>Your build is saved. {{ $saved->is_private ? 'Only you can see it.' : 'Everyone can see it at this address.' }}</p>
     @endif
     <h1>{{ $saved->title }}</h1>
     <p class="lead-text"><time datetime="{{ $saved->created_at->toDateString() }}">{{ $saved->created_at->format('j F Y') }}</time>

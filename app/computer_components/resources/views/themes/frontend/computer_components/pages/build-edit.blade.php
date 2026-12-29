@@ -2,6 +2,10 @@
 
 @section('title', 'Edit your build | BuildYourPC')
 
+@if ($saved->is_private)
+    @section('uncounted', 'yes')
+@endif
+
 @push('head')
     <meta name="robots" content="noindex">
     <link rel="stylesheet" href="{{ theme_asset('css/part.css') }}">

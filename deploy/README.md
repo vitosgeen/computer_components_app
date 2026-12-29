@@ -46,7 +46,7 @@
 ## Вхід через Google
 
 1. На https://console.cloud.google.com/auth/clients створи клієнт типу Web application з адресою `https://ДОМЕН/auth/google/callback`.
-2. На сервері у файлі `computer-components/.env` впиши `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` і `CONTACT_EMAIL` (пошта для сторінки Privacy).
+2. На сервері у файлі `computer-components/.env` впиши `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` і `CONTACT_EMAIL` (пошта для сторінки Privacy). Для Google Analytics там же `GOOGLE_ANALYTICS_ID` (`G-…`).
 3. Виконай там `docker compose up -d`.
 
 Без цих ключів кнопки входу на сайті немає.

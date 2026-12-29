@@ -83,7 +83,7 @@ class SavedBuildController extends Controller
         }
         $request->session()->forget(self::CHANGING);
 
-        return redirect()->to($saved->url())->with('saved', true);
+        return redirect()->to($saved->url())->with('saved', $saved->wasRecentlyCreated ? 'new' : 'changed');
     }
 
     public function edit(Request $request, int $build): View
@@ -95,7 +95,7 @@ class SavedBuildController extends Controller
     {
         $saved = $this->own($request, $build);
 
-        return $saved->change($this->text($request)) ? redirect()->to($saved->url())->with('saved', true) : $this->sameBuild();
+        return $saved->change($this->text($request)) ? redirect()->to($saved->url())->with('saved', 'changed') : $this->sameBuild();
     }
 
     /** Opens the parts in the builder; "Save build" there offers to change this build. */

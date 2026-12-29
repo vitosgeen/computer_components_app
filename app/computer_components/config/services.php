@@ -40,6 +40,8 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => '/auth/google/callback',
+        // of a GA4 web stream; without a right one nobody is counted
+        'analytics_id' => preg_match('/^G-[A-Z0-9]+$/', (string) env('GOOGLE_ANALYTICS_ID')) ? env('GOOGLE_ANALYTICS_ID') : null,
     ],
 
     // the parser's API (computer_components_parser, `make run-api`), read by app:import-parts

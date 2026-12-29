@@ -90,3 +90,22 @@ button.nav-link { background: none; }
 
 /* works only with scripts, which set the theme */
 :root:not([data-bs-theme]) [data-share] { display: none; }
+
+/* the question about analytics, over the bottom of the page */
+.consent {
+    position: fixed; z-index: 1030; right: 1rem; bottom: 1rem; left: 1rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem;
+    max-width: 46rem; margin: 0 auto; padding: 1rem 1.25rem;
+    border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); box-shadow: 0 .5rem 2rem rgb(11 23 48 / .18);
+}
+.consent[hidden] { display: none; }
+.consent p { flex: 1 1 18rem; margin: 0; }
+.consent div { display: flex; gap: .75rem; }
+/* nothing stays under it */
+body:has(.consent:not([hidden])) { padding-bottom: 9rem; }
+html:has(.consent:not([hidden])) { scroll-padding-bottom: 9rem; }
+main:focus { outline: none; }
+@media (max-width: 40rem) {
+    body:has(.consent:not([hidden])) { padding-bottom: 15rem; }
+    html:has(.consent:not([hidden])) { scroll-padding-bottom: 15rem; }
+}

@@ -24,6 +24,7 @@
     @include(theme_path('frontend', 'layouts.footer'))
 
     <script src="{{ theme_asset('js/app.js') }}"></script>
+    @include(theme_path('frontend', 'partials.analytics'))
 </body>
 
 </html>
