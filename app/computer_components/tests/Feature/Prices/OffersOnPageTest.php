@@ -55,12 +55,12 @@ class OffersOnPageTest extends TestCase
     {
         $this->answer(Http::sequence()->push(['total' => 0])->push(['total' => 0])->push([], 500));
         $this->offers()->assertOk()->assertSee('We found no new one on eBay');
-        Cache::forget("ebay-offers-2-cpu-{$this->cpu->id}");
+        Cache::forget("ebay-offers-3-cpu-{$this->cpu->id}");
         $this->offers()->assertOk()->assertSee('eBay does not answer now')->assertSee('Search eBay yourself');
         $sent = count(Http::recorded());
         $this->offers()->assertOk()->assertSee('eBay does not answer now');
         Http::assertSentCount($sent); // it rests for a minute
-        Cache::put("ebay-offers-2-cpu-{$this->cpu->id}", []);
+        Cache::put("ebay-offers-3-cpu-{$this->cpu->id}", []);
         $this->offers()->assertSee('We found no new one'); // what is known is shown meanwhile
         $this->get('/processors/999999/offers')->assertNotFound();
     }
@@ -138,7 +138,7 @@ class OffersOnPageTest extends TestCase
         Cache::flush();
         config(['shops.ebay.requests_in_lists' => 1]);
         $this->assertSame('Not found on eBay', $this->price());
-        Cache::forget("ebay-offers-2-cpu-{$this->cpu->id}");
+        Cache::forget("ebay-offers-3-cpu-{$this->cpu->id}");
         $this->assertSame('', $this->price());
     }
 
@@ -161,7 +161,7 @@ class OffersOnPageTest extends TestCase
 
     private function known(array $offers): void
     {
-        Cache::put("ebay-offers-2-cpu-{$this->cpu->id}", $offers);
+        Cache::put("ebay-offers-3-cpu-{$this->cpu->id}", $offers);
     }
 
     private function offers()

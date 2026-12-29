@@ -25,7 +25,7 @@ class ShowEbayOffers extends Command
             foreach ($this->argument('id') as $id) {
                 $this->info("$kind $id");
                 foreach ($offers->of($kind, (int) $id) ?: [['price' => 0, 'shipping' => null, 'title' => 'no offers', 'url' => '', 'country' => '', 'similar' => null]] as $offer) {
-                    $this->line(sprintf('  %s$%.2f + %s  %s %s  %s', $offer['similar'] ? "similar $offer[similar]: " : '', $offer['price'], $offer['shipping'] ?? '?', $offer['country'], $offer['title'], $offer['url']));
+                    $this->line(sprintf('  %s$%.2f + %s  %s %s  %s', $offer['similar'] ? (is_int($offer['similar']) ? "similar $offer[similar]: " : 'similar: ') : '', $offer['price'], $offer['shipping'] ?? '?', $offer['country'], $offer['title'], $offer['url']));
                 }
             }
         } catch (RuntimeException $e) {

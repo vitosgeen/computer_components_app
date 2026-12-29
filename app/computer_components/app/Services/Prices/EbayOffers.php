@@ -2,7 +2,9 @@
 
 namespace App\Services\Prices;
 
+use App\Models\Memory;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
@@ -28,12 +30,15 @@ class EbayOffers
     private const NOT_THE_PART = ['only', 'empty', 'parts', 'repair', 'broken', 'faulty', 'defective', 'untested', 'used', 'refurbished',
         'replacement', 'lot', 'pack', 'single', 'stick', 'bundle', 'combo', 'motherboard', 'processor', 'enclosure', 'adapter', 'laptop', 'read'];
 
+    // of a listing, by eBay's names
+    private const USED_FIELDS = ['title', 'price', 'shippingOptions', 'itemWebUrl', 'itemAffiliateWebUrl', 'itemLocation', 'itemGroupType'];
+
     public function __construct(private Ebay $ebay) {}
 
     /** The number changes together with the fields of an offer. */
     private static function key(string $kind, int $id): string
     {
-        return "ebay-offers-2-$kind-$id";
+        return "ebay-offers-3-$kind-$id";
     }
 
     private static function listKey(string $kind, int $id): string
@@ -54,13 +59,18 @@ class EbayOffers
     }
 
     /**
-     * The part itself from the USA, else from any country, else other models of the maker that may replace it ("similar" is the id of the model).
+     * The part itself from the USA, else from any country, else other models of the maker that may replace it ("similar" is the id of the model,
+     * or true when it is not known).
      *
-     * @return list<array{title: string, price: float, shipping: ?float, url: string, country: string, similar: ?int}> the cheapest first, then those with unknown shipping
+     * @return list<array{title: string, price: float, shipping: ?float, url: string, country: string, similar: int|true|null}> the cheapest first, then those with unknown shipping
      */
     public function of(string $kind, int $id): array
     {
-        return Cache::remember(self::key($kind, $id), self::keptUntil(), function () use ($kind, $id) {
+        $until = self::keptUntil();
+
+        return Cache::remember(self::key($kind, $id), function () use (&$until) {
+            return $until;
+        }, function () use ($kind, $id, &$until) {
             $matcher = new PartMatcher($kind);
             $words = $matcher->searchWords($id);
 
@@ -71,6 +81,7 @@ class EbayOffers
 
             return $this->choose($kind, $this->ebay->search($words), $isThePart)
                 ?: $this->choose($kind, $this->ebay->search($matcher->shortWords($id), false), $isThePart)
+                ?: ($kind === 'memory' ? $this->sameMemory($id, $matcher, $until) : [])
                 ?: (($alike = $matcher->alikeTo($id)) && ($group = $matcher->alikeWords($id)) !== null
                     ? $this->similar($kind, $this->recognize($this->ebay->search($group, false), $matcher), $alike) : []);
         });
@@ -147,6 +158,44 @@ class EbayOffers
         $found = array_map(fn (array $item) => ['item' => $item, 'parts' => $matcher->findInTitle((string) ($item['title'] ?? ''))], $items);
 
         return array_values(array_filter($found, fn (array $one) => $one['parts'] !== []));
+    }
+
+    /**
+     * Memory of the same maker, type, size of a module and speed. Its model need not be known to us.
+     *
+     * @param  Carbon  $until  how long the listings may be kept
+     */
+    private function sameMemory(int $id, PartMatcher $matcher, Carbon &$until): array
+    {
+        $specs = MemorySpecs::of(Memory::findOrFail($id));
+        if ($specs === null) {
+            return [];
+        }
+        // many modules differ only by the size or the timing, so one search is enough for all of them
+        $key = 'ebay-memory-2-'.md5($specs->words());
+        [$items, $keptUntil] = Cache::get($key) ?? Cache::lock("$key-lock", 60)->block(20, fn () => Cache::remember($key, self::keptUntil(), function () use ($specs) {
+            $found = [];
+            for ($page = 1; $page <= 2; $page++) {
+                $items = $this->ebay->search($specs->words(), false, $page);
+                array_push($found, ...array_filter($items, fn (array $item) => MemorySpecs::inTitle((string) ($item['title'] ?? '')) !== null));
+                if (count($items) < Ebay::PER_PAGE) {
+                    break;
+                }
+            }
+
+            return [array_map(fn (array $item) => Arr::only($item, self::USED_FIELDS), $found), self::keptUntil()->getTimestamp()]; // the cache gives no objects back
+        }));
+        $until = Carbon::createFromTimestamp($keptUntil);
+        // the search for the part number may miss a listing that this one finds
+        if ($exact = $this->choose('memory', $items, fn (string $title) => in_array($id, $matcher->findInTitle($title), true))) {
+            return $exact;
+        }
+        $isLike = fn (string $title) => $specs->isMadeBy($title) && MemorySpecs::inTitle($title)?->isLike($specs);
+        $offers = $specs->modules === null ? [] // a kit of as many modules is better than one module
+            : $this->choose('memory', $items, fn (string $title) => $isLike($title) && MemorySpecs::inTitle($title)->modules === $specs->modules);
+
+        return array_map(fn (array $offer) => ['similar' => $matcher->findInTitle($offer['title'])[0] ?? true] + $offer,
+            $offers ?: $this->choose('memory', $items, $isLike));
     }
 
     /** @param  list<int>  $alike */

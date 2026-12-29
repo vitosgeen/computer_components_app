@@ -8,6 +8,7 @@ use App\Models\Manufacturer;
 use App\Models\Memory;
 use App\Models\Motherboard;
 use App\Services\Prices\EbayOffers;
+use App\Services\Prices\MemorySpecs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -197,6 +198,70 @@ class EbayOffersTest extends TestCase
         $this->get("/motherboards/$ak/offers")->assertOk()->assertSeeInOrder(['Similar models', 'Other Z790 boards of the same maker with DDR5 memory',
             'It is the', "/motherboards/$plus-colorful-battle-ax-z790m-plus-d5-v20", '$299.00', 'Ships from China', 'import duty']);
         $this->get("/motherboards/$plus/offers")->assertOk()->assertSee('Ships from China')->assertDontSee('Similar models');
+    }
+
+    public function test_memory_with_the_same_specs(): void
+    {
+        config(['cache.default' => 'database']); // as on the site: it gives no objects back
+        $memory = fn (string $vendor, string $number, int $gb, string $speed, string $type = 'DDR5') => Memory::forceCreate(['key' => $number, 'vendor' => $vendor,
+            'part_number' => $number, 'type' => $type, 'speed' => $speed, 'module_gb' => $gb, 'modules' => 1, 'size' => "{$gb}GB"]);
+        $kit = $memory('KINGSTON', 'KF580C38RSAK2-48', 24, '4800'); // the list tells the speed without XMP
+        $white = $memory('KINGSTON', 'KF580C38RWAK2-48', 24, '8000');
+        $single = $memory('Kingston FURY', 'KF580C38RSA-24', 24, '8000');
+        $this->listings([
+            $this->item('Kingston FURY Renegade 48GB (2×24GB) 8000MT/s DDR5 CL38 KF580C38RWAK2-48', 900, 0),
+            $this->item('Kingston FURY 48GB 2x24 DDR5 8000 RAM', 950, 0),
+            $this->item('Kingston FURY 24GB DDR5-8000 Memory', 500, 0),
+            $this->item('Kingston FURY 32GB (2x16GB) DDR5 8000MHz', 400, 0),
+            $this->item('Kingston FURY 48GB (2x24GB) DDR5 6000MHz', 400, 0),
+            $this->item('Kingston FURY 48GB (2x24GB) DDR5 8000MHz SODIMM', 400, 0),
+            $this->item('Kingston FURY 48GB (2x24GB) DDR5 8000MHz KF580S38IBK2-48', 400, 0), // for laptops by the number
+            $this->item('Corsair 48GB (2x24GB) DDR5 8000MHz', 400, 0),
+        ]);
+        $offers = fn (Memory $of) => array_map(fn ($o) => [$o['price'], $o['similar']], app(EbayOffers::class)->of('memory', $of->id));
+
+        $this->assertSame([[900.0, $white->id], [950.0, true]], $offers($kit)); // kits of two, as the part is
+        Http::assertSentCount(4); // the token, two for the part and one for the specs
+        $this->travel(2)->hours();
+        $this->assertSame([[500.0, true], [900.0, $white->id], [950.0, true]], $offers($single));
+        Http::assertSentCount(7); // a new token and two for the part: the search for the specs is not repeated
+        $this->assertSame([[900.0, null]], $offers($white));
+
+        config(['themes.frontend' => 'computer_components']);
+        $this->get("/memory/$kit->id/offers")->assertOk()->assertSeeInOrder(['Nobody sells exactly this part', 'Similar models',
+            'Other DDR5 memory of the same maker with 24 GB in a module at 8000 MT/s', 'It is the', 'KF580C38RWAK2-48']);
+        $this->travel(2)->hours();
+        $this->assertTrue(app(EbayOffers::class)->known('memory', $single->id));
+        $this->travel(31)->minutes(); // four and a half hours since eBay gave the listings, not since they were chosen
+        $this->assertFalse(app(EbayOffers::class)->known('memory', $single->id));
+    }
+
+    public function test_the_specs_in_titles_and_part_numbers(): void
+    {
+        $specs = fn (?MemorySpecs $s) => $s ? "$s->type $s->modules x $s->gb $s->speed" : null;
+        foreach ([
+            'G.SKILL Trident Z5 32GB 16Gx2 DDR5 6000' => 'DDR5 2 x 16 6000',
+            'Corsair Vengeance 32GB (2x16) DDR5 6000MHz' => 'DDR5 2 x 16 6000',
+            'G.Skill Trident Z5 Neo 64GB DDR5 6000MHz F5-6000J3040G32GX2-TZ5NR' => 'DDR5 2 x 32 6000',
+            'G.Skill Trident Z 32GB DDR4 3200MHz F4-3200C16D-32GTZR' => 'DDR4 2 x 16 3200',
+            'G.SKILL Flare X5 32GB (2x16GB) DDR5 6000 AMD Ryzen 7000 EXPO' => 'DDR5 2 x 16 6000',
+            'Kingston Fury 32GB (2x16GB) DDR5 RAM AMD Ryzen 7000' => null,
+            'Corsair Vengeance 16GB DDR4 3200MHz Non-ECC' => 'DDR4 1 x 16 3200',
+            'Corsair Vengeance 48GB Kit DDR5 6000MHz' => null, // of how many modules?
+            'Corsair Vengeance 32GB (2x16GB) DDR5 5600MHz CMSX32GX5M2A5600C48' => null,
+            'Crucial 16GB DDR5 5600MHz 262-Pin CT16G56C46S5' => null,
+            'TeamGroup RAM Team D5 6000 C30 Delta RGB EXPO K2 32GB DDR5 FF7D532G6000HC30DC01' => 'DDR5 2 x 16 6000',
+            'Team Delta 6000 K2 32GB DDR5' => null,
+            'Crucial 32GB DDR5 5600MHz ECC UDIMM' => null,
+            'Micron 16GB DDR4 3200 or DDR5 4800' => null,
+        ] as $title => $expected) {
+            $this->assertSame($expected, $specs(MemorySpecs::inTitle($title)), $title);
+        }
+        foreach (['HX434C16FB3K2/16' => 'DDR4 2 x 8 3466', 'KF426C16BB/8' => 'DDR4  x 8 2666', 'AX4U320038G16A-DT60' => 'DDR4  x 8 3200',
+            'HX432S20IB2/8' => null, 'KVR32E22S8/8' => null] as $number => $expected) {
+            $this->assertSame($expected, $specs(MemorySpecs::of(Memory::forceCreate(['key' => $number, 'vendor' => 'Kingston', 'part_number' => $number,
+                'type' => 'DDR4', 'speed' => '2133', 'module_gb' => 8, 'modules' => 1]))), $number);
+        }
     }
 
     public function test_it_asks_again_when_the_connection_breaks(): void

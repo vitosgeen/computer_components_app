@@ -26,7 +26,7 @@ class OfferController extends Controller
         return $this->answer('partials.offers', [
             'offers' => $offers,
             'part' => $part,
-            'models' => $part::findMany(array_filter(array_column($offers ?? [], 'similar')))->keyBy('id'),
+            'models' => $part::findMany(array_filter(array_column($offers ?? [], 'similar'), is_int(...)))->keyBy('id'),
         ]);
     }
 

@@ -12,6 +12,7 @@
         $part instanceof App\Models\Motherboard => "Other $part->chipset boards of the same maker with $part->memory_type memory. The size, the slots and the tested parts may differ: look at the page of the model first.",
         $part instanceof App\Models\GraphicsCard => "Other $part->gpu cards of the same maker with $part->memory_gb GB. The size and the power connectors may differ: look at the page of the model first.",
         $part instanceof App\Models\PowerSupply => "Other $part->watts W power supplies of the same maker. The size and the connectors may differ: look at the page of the model first.",
+        $part instanceof App\Models\Memory => ($specs = App\Services\Prices\MemorySpecs::of($part)) ? "Other $specs->type memory of the same maker with $specs->gb GB in a module at $specs->speed MT/s. The timings, the height and the number of modules may differ, and nobody has tested it on your board: check the part number on its maker's list first." : '',
         default => "Other $part->radiator_mm mm coolers of the same maker. The sockets and the size may differ: look at the page of the model first.",
     } }}</p>
 @endif
@@ -21,7 +22,7 @@
             <li>
                 <span>
                     <a href="{{ $offer['url'] }}" rel="nofollow noopener" target="_blank">{{ $offer['title'] }}</a>
-                    @if ($model = $models[$offer['similar']] ?? null)
+                    @if (is_int($offer['similar']) && ($model = $models[$offer['similar']] ?? null))
                         <span class="offer-note">It is the <a href="{{ PartPage::url($model) }}">{{ PartPage::name($model) }}</a></span>
                     @endif
                 </span>

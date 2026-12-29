@@ -110,6 +110,7 @@ class PartMatcher
                 'chipset' => $kind === 'board' ? strtolower((string) $part->chipset) : '',
                 'alike' => $this->alike($part),
                 'maker' => $this->maker($maker),
+                'makerWord' => $this->firstWord($maker), // as the maker writes it, for searches
                 'makerWords' => preg_split('/[^a-z0-9]+/', strtolower($maker)),
                 'codes' => array_values(array_filter(array_map($this->words(...), array_filter(preg_replace('/\s*\(rev\..*?\)/i', '', $codes))),
                     fn (array $words) => strlen(implode('', $words)) >= self::SHORTEST_CODE)),
@@ -203,7 +204,7 @@ class PartMatcher
             $code = $this->withoutMemory($code);
         }
 
-        return $code === null ? null : implode(' ', $code[0] === $part['maker'] ? $code : array_filter([$part['maker'], ...$code]));
+        return $code === null ? null : implode(' ', in_array($code[0], [$part['maker'], $part['makerWord']], true) ? $code : array_filter([$part['makerWord'], ...$code]));
     }
 
     /** The same in fewer words, without the maker: finds listings that leave something out, and also those of other parts. */
@@ -404,6 +405,13 @@ class PartMatcher
     }
 
     private function maker(string $name): string
+    {
+        $maker = $this->firstWord($name);
+
+        return $this->kind === 'memory' ? MemorySpecs::maker($maker) : $maker;
+    }
+
+    private function firstWord(string $name): string
     {
         return strtok(preg_replace('/[^a-z0-9 ]/', '', strtolower($name)), ' ') ?: '';
     }
