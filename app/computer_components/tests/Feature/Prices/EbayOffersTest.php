@@ -7,6 +7,7 @@ use App\Models\GraphicsCard;
 use App\Models\Manufacturer;
 use App\Models\Memory;
 use App\Models\Motherboard;
+use App\Models\PcCase;
 use App\Services\Prices\EbayOffers;
 use App\Services\Prices\MemorySpecs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -234,6 +235,52 @@ class EbayOffersTest extends TestCase
         $this->assertTrue(app(EbayOffers::class)->known('memory', $single->id));
         $this->travel(31)->minutes(); // four and a half hours since eBay gave the listings, not since they were chosen
         $this->assertFalse(app(EbayOffers::class)->known('memory', $single->id));
+    }
+
+    public function test_cases_with_as_much_room(): void
+    {
+        config(['cache.default' => 'database', 'themes.frontend' => 'computer_components']);
+        $makers = ['MSI' => Manufacturer::where('name', 'MSI')->value('id'), 'GIGABYTE' => Manufacturer::forceCreate(['name' => 'GIGABYTE'])->id,
+            'ASUS' => Manufacturer::forceCreate(['name' => 'ASUS'])->id];
+        $case = fn (string $maker, string $name, array $more = []) => PcCase::forceCreate($more + ['manufacturer_id' => $makers[$maker],
+            'link' => $name, 'name' => $name, 'model' => '', 'motherboards' => 'ATX, Micro-ATX, Mini-ITX', 'max_gpu_mm' => 400, 'max_cooler_mm' => 170, 'max_psu_mm' => 200,
+            'psu_form_factor' => 'ATX', 'max_radiator_mm' => 360, 'size_mm' => '480 x 450 x 220'])->id;
+        $quiet = $case('MSI', 'MPG QUIETUDE 100S');
+        $glass = $case('GIGABYTE', 'C301 GLASS', ['max_gpu_mm' => 365]); // a little less room
+        $pano = $case('MSI', 'MAG PANO 110R PZ');
+        $case('MSI', 'MAG FORGE 112R', ['max_gpu_mm' => 330]);
+        $case('MSI', 'MAG FORGE 120A', ['max_radiator_mm' => 240]);
+        $case('ASUS', 'ROG Hyperion GR701', ['motherboards' => 'E-ATX, ATX']);
+        $case('ASUS', 'ROG Strix Helios', ['size_mm' => '600 x 600 x 250']);
+        $case('ASUS', 'ROG Z11', ['psu_form_factor' => 'SFX']);
+        $this->listings([
+            $this->item('MSI MAG PANO 110R PZ computer case Midi Tower Black 4711377231565', 150, 0),
+            $this->item('MSI MAG PANO 110R PZ computer case Midi Tower Black 4711377231565', 150, 0, ['itemWebUrl' => 'https://ebay.test/150?hash=2']),
+            $this->item('Gigabyte C301 GLASS Mid Tower PC Case, 4x 120mm ARGB Fans', 140, 0),
+            $this->item('MSI MAG FORGE 112R Case', 140, 0),
+            $this->item('MSI MAG FORGE 120A Case', 140, 0),
+            $this->item('ASUS ROG Hyperion GR701 Case', 140, 0),
+            $this->item('ASUS ROG Strix Helios Case', 140, 0),
+            $this->item('ASUS ROG Z11 Case', 140, 0),
+            $this->item('Side Panel for MSI MAG PANO 110R PZ Case', 130, 0),
+            $this->item('MSI MAG PANO 110R PZ Tempered Glass Side Panel', 130, 0),
+            $this->item('MSI MAG PANO 110R PZ 3x 120mm ARGB Fans', 130, 0),
+            $this->item('MSI MAG PANO 110R PZ 120mm Case Fan', 130, 0),
+            $this->item('Gigabyte C301 GLASS Mini Mid Tower Case', 130, 0), // another model
+            $this->item('Corsair 3200D ATX Mid Tower Case', 135, 0),
+        ]);
+        $offers = fn (int $id) => array_map(fn ($o) => [$o['price'], $o['similar']], app(EbayOffers::class)->of('case', $id));
+
+        $this->assertSame([[140.0, $glass], [150.0, $pano]], $offers($quiet));
+        $sent = count(Http::recorded());
+        $this->assertSame([[140.0, null]], $offers($glass));
+        Http::assertSentCount($sent + 1); // the searches for all cases are not repeated
+        $links = array_column(Cache::get('ebay-cases-1')[0], 'itemWebUrl');
+        $this->assertContains('https://ebay.test/150', $links);
+        $this->assertNotContains('https://ebay.test/150?hash=2', $links); // the same listing
+
+        $this->get("/cases/$quiet/offers")->assertOk()->assertSeeInOrder(['Similar models', 'Cases of any maker that take motherboards of the same size',
+            'It is the', 'C301 GLASS', 'Up to 365 mm cards, 170 mm coolers, 360 mm radiators']);
     }
 
     public function test_the_specs_in_titles_and_part_numbers(): void

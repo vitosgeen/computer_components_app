@@ -13,6 +13,7 @@
         $part instanceof App\Models\GraphicsCard => "Other $part->gpu cards of the same maker with $part->memory_gb GB. The size and the power connectors may differ: look at the page of the model first.",
         $part instanceof App\Models\PowerSupply => "Other $part->watts W power supplies of the same maker. The size and the connectors may differ: look at the page of the model first.",
         $part instanceof App\Models\Memory => ($specs = App\Services\Prices\MemorySpecs::of($part)) ? "Other $specs->type memory of the same maker with $specs->gb GB in a module at $specs->speed MT/s. The timings, the height and the number of modules may differ, and nobody has tested it on your board: check the part number on its maker's list first." : '',
+        $part instanceof App\Models\PcCase => 'Cases of any maker that take motherboards of the same size and have about as much room inside. Compare the limits with your parts first.',
         default => "Other $part->radiator_mm mm coolers of the same maker. The sockets and the size may differ: look at the page of the model first.",
     } }}</p>
 @endif
@@ -24,6 +25,9 @@
                     <a href="{{ $offer['url'] }}" rel="nofollow noopener" target="_blank">{{ $offer['title'] }}</a>
                     @if (is_int($offer['similar']) && ($model = $models[$offer['similar']] ?? null))
                         <span class="offer-note">It is the <a href="{{ PartPage::url($model) }}">{{ PartPage::name($model) }}</a></span>
+                        @if ($model instanceof App\Models\PcCase && ($limits = App\Services\Prices\SimilarCases::limits($model)))
+                            <span class="offer-note">{{ $limits }}</span>
+                        @endif
                     @endif
                 </span>
                 <span class="offer-price">

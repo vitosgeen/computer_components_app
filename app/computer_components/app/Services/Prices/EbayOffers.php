@@ -3,6 +3,7 @@
 namespace App\Services\Prices;
 
 use App\Models\Memory;
+use App\Models\PcCase;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,9 @@ class EbayOffers
 
     // of a listing, by eBay's names
     private const USED_FIELDS = ['title', 'price', 'shippingOptions', 'itemWebUrl', 'itemAffiliateWebUrl', 'itemLocation', 'itemGroupType'];
+
+    // the makers whose cases we know
+    private const CASE_SEARCHES = ['msi tower case', 'msi mag case', 'msi mpg case', 'gigabyte case tower', 'asus case tower', 'asus rog case'];
 
     public function __construct(private Ebay $ebay) {}
 
@@ -82,6 +86,7 @@ class EbayOffers
             return $this->choose($kind, $this->ebay->search($words), $isThePart)
                 ?: $this->choose($kind, $this->ebay->search($matcher->shortWords($id), false), $isThePart)
                 ?: ($kind === 'memory' ? $this->sameMemory($id, $matcher, $until) : [])
+                ?: ($kind === 'case' ? $this->similarCases($id, $matcher, $until) : [])
                 ?: (($alike = $matcher->alikeTo($id)) && ($group = $matcher->alikeWords($id)) !== null
                     ? $this->similar($kind, $this->recognize($this->ebay->search($group, false), $matcher), $alike) : []);
         });
@@ -172,8 +177,7 @@ class EbayOffers
             return [];
         }
         // many modules differ only by the size or the timing, so one search is enough for all of them
-        $key = 'ebay-memory-2-'.md5($specs->words());
-        [$items, $keptUntil] = Cache::get($key) ?? Cache::lock("$key-lock", 60)->block(20, fn () => Cache::remember($key, self::keptUntil(), function () use ($specs) {
+        $items = $this->shared('ebay-memory-2-'.md5($specs->words()), $until, function () use ($specs) {
             $found = [];
             for ($page = 1; $page <= 2; $page++) {
                 $items = $this->ebay->search($specs->words(), false, $page);
@@ -183,9 +187,8 @@ class EbayOffers
                 }
             }
 
-            return [array_map(fn (array $item) => Arr::only($item, self::USED_FIELDS), $found), self::keptUntil()->getTimestamp()]; // the cache gives no objects back
-        }));
-        $until = Carbon::createFromTimestamp($keptUntil);
+            return $found;
+        });
         // the search for the part number may miss a listing that this one finds
         if ($exact = $this->choose('memory', $items, fn (string $title) => in_array($id, $matcher->findInTitle($title), true))) {
             return $exact;
@@ -196,6 +199,52 @@ class EbayOffers
 
         return array_map(fn (array $offer) => ['similar' => $matcher->findInTitle($offer['title'])[0] ?? true] + $offer,
             $offers ?: $this->choose('memory', $items, $isLike));
+    }
+
+    /** Cases of any maker that take about the same parts. We know few makers, so the same searches answer for all cases. */
+    private function similarCases(int $id, PartMatcher $matcher, Carbon &$until): array
+    {
+        $alike = SimilarCases::to(PcCase::findOrFail($id));
+        $found = $this->recognize($this->shared('ebay-cases-1', $until, function () use ($matcher) {
+            $found = [];
+            foreach (self::CASE_SEARCHES as $words) {
+                array_push($found, ...array_column($this->recognize($this->ebay->search($words, false), $matcher), 'item'));
+            }
+
+            // the searches find the same ones, with other words after "?" in the link
+            return collect($found)->unique(fn (array $item) => strtok((string) ($item['itemWebUrl'] ?? ''), '?'))->values()->all();
+        }), $matcher);
+        $exact = array_column(array_filter($found, fn (array $one) => in_array($id, $one['parts'], true)), 'item');
+
+        return $this->choose('case', $exact, fn () => true) ?: $this->similar('case', $found, $alike);
+    }
+
+    /**
+     * Listings that answer for many parts, searched for once.
+     *
+     * @param  Carbon  $until  gets the time until which they may be kept
+     * @param  callable(): list<array>  $search
+     *
+     * @throws LockTimeoutException when another search for them takes too long
+     */
+    private function shared(string $key, Carbon &$until, callable $search): array
+    {
+        [$items, $keptUntil] = Cache::get($key) ?? Cache::lock("$key-lock", 120)->block(20, function () use ($key, $search) {
+            if ($ready = Cache::get($key)) {
+                return $ready;
+            }
+            if (Cache::has('ebay-pause')) {
+                throw new RuntimeException('eBay did not answer the search before this one');
+            }
+            $keptUntil = self::keptUntil();
+            $found = [array_map(fn (array $item) => Arr::only($item, self::USED_FIELDS), $search()), $keptUntil->getTimestamp()]; // the cache gives no objects back
+            Cache::put($key, $found, $keptUntil);
+
+            return $found;
+        });
+        $until = Carbon::createFromTimestamp($keptUntil);
+
+        return $items;
     }
 
     /** @param  list<int>  $alike */

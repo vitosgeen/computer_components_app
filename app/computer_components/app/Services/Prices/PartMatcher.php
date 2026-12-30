@@ -53,7 +53,8 @@ class PartMatcher
             'bit'],
         'psu' => ['power', 'supply', 'psu', 'atx', 'fully', 'full', 'modular', '80plus', 'plus', 'gold', 'bronze', 'platinum', 'titanium', 'certified',
             'watt', 'watts', 'pcie', 'ready', 'compact', 'unit', 'gp'],
-        'case' => ['case', 'chassis', 'mid', 'full', 'tower', 'tempered', 'glass', 'atx', 'eatx', 'side', 'panel', 'panels'],
+        'case' => ['case', 'chassis', 'mid', 'full', 'tower', 'tempered', 'glass', 'atx', 'eatx', 'side', 'panel', 'panels',
+            'midi', 'matx', 'itx', 'fan', 'fans', 'premium', 'transparent', 'cabinet'],
         'cooler' => ['cpu', 'cooler', 'liquid', 'aio', 'all', 'one', 'air', 'water', 'cooling', 'radiator', 'socket', 'lga', 'am4', 'am5', 'argb', 'fan', 'fans',
             'dual', 'triple', 'tr4'],
     ];
@@ -69,12 +70,14 @@ class PartMatcher
         'cpu' => '/\b(no|without|with) cooler\b/i',
         'board' => '/(?<![\w\/-])(\d ?x )?M\.2\b/i',
         'psu' => '/\bsmart fan\b|\bATX \d(\.\d)? compatible\b/i',
+        // fans that are in it, the numbers of MSI: 4711377231572, 306-7G18R21-809
+        'case' => '/\b\d ?x ?(120|140) ?mm\b|\bargb (?=fans?\b)|\bPZ\K project zero\b|\b(mini|micro)[- ](?=tower|atx|itx)|\bpre-?installed\b|\b(270-degree|triple-sided) (?=tempered)|\b471\d{10}\b|\b306-7G\w+(-\w+)?|~\w~/i',
         'cooler' => '/\bfor (?=(intel|amd|lga|am\d|socket)\b)/i',
     ];
 
     // spare parts are called by these words too, so the title must also have one of the second list
     private const NEEDS = [
-        'case' => [['panel', 'panels', 'glass'], ['case', 'chassis', 'tower']],
+        'case' => [['panel', 'panels', 'glass', 'fan', 'fans'], ['case', 'chassis', 'tower']],
         'cooler' => [['fan', 'fans', 'radiator'], ['cooler', 'cooling', 'aio', 'liquid']],
     ];
 
@@ -254,6 +257,9 @@ class PartMatcher
         $name = $this->words(preg_replace(self::TITLE_PHRASES[$this->kind] ?? '/^$/', ' ', $title));
         [$spare, $whole] = self::NEEDS[$this->kind] ?? [[], []];
         if (array_intersect($spare, $name) && ! array_intersect($whole, $name)) {
+            return [];
+        }
+        if ($this->kind === 'case' && preg_match('/\b(case|chassis|tower) (cooling )?fans?\b/i', $title)) {
             return [];
         }
         $squeezed = preg_replace('/[^a-z0-9]+/', '', strtolower($title)); // "G.Skill" is "gskill" here and in the maker
